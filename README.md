@@ -40,10 +40,19 @@ apple/swift-algorithms (863 mutants, 224 tests) in 1 min 41 s cold, where Muter 
 ## Install
 
 ```bash
+brew tap devscenario/mutate-ios https://github.com/devscenario/mutate-ios
+brew install --HEAD mutate-ios     # from main; `brew install mutate-ios` once a release is tagged
+```
+
+or from source:
+
+```bash
 git clone https://github.com/devscenario/mutate-ios && cd mutate-ios
 swift build -c release
 cp .build/release/mutate-ios /usr/local/bin/
 ```
+
+Releases (a `v*` tag) attach a universal binary and update the formula (`.github/workflows/release.yml`).
 
 Needs Xcode 16 or later (Swift 5.10+ in the code under test). Runs XCTest and Swift Testing (`@Test`)
 tests, mixed in one target or apart.

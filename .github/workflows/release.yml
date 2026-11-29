@@ -1,0 +1,42 @@
+name: Release
+
+# Runs only when a version tag is pushed (v0.2.0). It builds a universal binary, attaches it to a GitHub
+# release, and points the Homebrew formula at the new archive.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Version matches the tag
+        run: |
+          version=$(grep -o 'current = "[^"]*"' Sources/MutateIOSCore/Report/Reporters.swift | cut -d'"' -f2)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME but Version.current is $version"; exit 1; }
+      - name: Universal binary
+        run: |
+          swift build -c release --arch arm64 --arch x86_64 --product mutate-ios
+          bin=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
+          mkdir -p dist && cp "$bin/mutate-ios" dist/ && cp LICENSE dist/
+          tar -czf "mutate-ios-$GITHUB_REF_NAME-macos.tar.gz" -C dist mutate-ios LICENSE
+          shasum -a 256 "mutate-ios-$GITHUB_REF_NAME-macos.tar.gz" | tee checksum.txt
+          dist/mutate-ios --version
+      - name: GitHub release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" "mutate-ios-$GITHUB_REF_NAME-macos.tar.gz" --title "mutate-ios $GITHUB_REF_NAME" --generate-notes
+      - name: Point the formula at the release
+        run: |
+          sha=$(cut -d' ' -f1 checksum.txt)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/mutate-ios-$GITHUB_REF_NAME-macos.tar.gz"
+          sed -i '' -E "s|^  # url .*|  url \"$url\"|; s|^  url .*|  url \"$url\"|; s|^  # sha256 .*|  sha256 \"$sha\"|; s|^  sha256 .*|  sha256 \"$sha\"|; s|^  # version .*|  version \"${GITHUB_REF_NAME#v}\"|; s|^  version .*|  version \"${GITHUB_REF_NAME#v}\"|" Formula/mutate-ios.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Formula: mutate-ios $GITHUB_REF_NAME"
+          git push origin HEAD:main
