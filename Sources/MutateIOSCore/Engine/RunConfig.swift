@@ -8,6 +8,8 @@ public struct RunConfig: Sendable {
     public var scheme: String?
     public var destination: String?
     public var workers = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount / 2))
+    /// `--workers` was given: an Xcode run then uses that many simulators (otherwise one).
+    public var workersGiven = false
     public var operators: Set<MutationOperator> = Set(MutationOperator.allCases)
     public var ignoredCalls: Set<String> = []
     public var since: String?

@@ -97,7 +97,12 @@ therefore records one deliberate failure in a throwaway test before it reports r
 | no answer within 1.5 × the covering tests' baseline + 5 s (+ 5 s when the process has not run those test classes yet) | timeout | killed, replaced |
 
 Packages run `--workers` processes in parallel (default: half the cores, at most 8). An Xcode scheme
-runs one worker per test bundle on one simulator.
+runs one worker per test bundle on one simulator by default; `--workers N` gives it N lanes, each with
+its own simulator: the chosen one plus devices of the same type and runtime named "mutate-ios worker 2…N",
+created on first use (about a minute, and about 1.5 GB of disk each) and reused afterwards. Each lane's
+`xcodebuild test-without-building` writes its own result bundle in the worker's directory. Parallel
+simulators pay off when the mutants take longer than starting a test session: on a small suite one is
+as fast.
 
 ## Coverage and order
 

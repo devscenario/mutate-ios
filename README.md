@@ -62,6 +62,7 @@ Xcode project or workspace (one `build-for-testing` on an iPhone simulator, then
 ```bash
 mutate-ios --project App.xcodeproj --scheme App
 mutate-ios --workspace App.xcworkspace --scheme App --destination "platform=iOS Simulator,name=iPhone 16"
+mutate-ios --project App.xcodeproj --scheme App --workers 3   # three simulators in parallel
 ```
 
 Reports land in `.mutate-ios/report/`: `index.html` (self-contained, source view, survivors, tests),
@@ -113,16 +114,46 @@ let retries = 3 + 2            // mutate: disable: tuned by hand
 // mutate: disable … // mutate: restore
 ```
 
-## Pull requests on GitHub Actions
+## Pull requests
+
+`--since auto` mutates only the lines the pull request changed (the base branch comes from the CI), and
+`--review` reports back to the pull request: a summary comment kept up to date, and the surviving mutants
+on their lines.
+
+| Host | Comment | Lines | Token |
+|---|---|---|---|
+| GitHub Actions | issue comment | check run annotations (up to 200) | `GITHUB_TOKEN` with `pull-requests: write`, `checks: write` |
+| GitLab CI | merge request note | `gl-code-quality.json` as a `codequality` report artifact | `GITLAB_TOKEN` (`api` scope) for the note |
+| Bitbucket Pipelines | pull request comment | inline comments | `BITBUCKET_TOKEN` (`pullrequest:write`) |
+| Azure Pipelines | closed summary thread, a `mutation-score` status | active threads | `SYSTEM_ACCESSTOKEN` |
+
+Without a token nothing is posted: GitHub and Azure still get annotations in the job log, and
+`review.md`, `review.json` and `gl-code-quality.json` are written next to the report either way.
+`MUTATE_REVIEW_TOKEN` overrides the host's own variable. A review never fails the run; `--fail-below` does.
 
 ```yaml
-- run: mutate-ios --since origin/${{ github.base_ref }} --fail-below 60
-- uses: actions/upload-artifact@v4
-  with: { name: mutation-report, path: .mutate-ios/report }
+# GitHub Actions
+permissions: { contents: read, pull-requests: write, checks: write }
+steps:
+  - uses: actions/checkout@v4
+    with: { fetch-depth: 0 }
+  - uses: actions/cache@v4
+    with: { path: .mutate-ios, key: mutate-ios-${{ github.head_ref }}, restore-keys: mutate-ios- }
+  - run: mutate-ios --since auto --review --fail-below 60
+    env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+  - uses: actions/upload-artifact@v4
+    with: { name: mutation-report, path: .mutate-ios/report }
 ```
 
-Cache `.mutate-ios` between runs (`actions/cache`) and the copy builds incrementally and unchanged
-mutants are not run again.
+The cache keeps the copy's build and the history, so the next run builds incrementally and reruns only
+what changed.
+
+### Stryker dashboard
+
+`--dashboard` uploads `report.json` to the [Stryker dashboard](https://dashboard.stryker-mutator.io) with
+`STRYKER_DASHBOARD_API_KEY` (or `MUTATE_DASHBOARD_API_KEY`) and prints a badge for the README. Project
+and version come from the CI (`github.com/org/repo`, the branch) unless `--dashboard-project`,
+`--dashboard-version` or `--dashboard-module` say otherwise.
 
 ## Documentation
 

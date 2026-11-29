@@ -13,7 +13,8 @@ public final class Engine {
         self.config = config
         self.console = console
         if let container = config.container {
-            driver = XcodeDriver(root: config.root, container: container, scheme: config.scheme ?? "", destination: config.destination)
+            driver = XcodeDriver(root: config.root, container: container, scheme: config.scheme ?? "", destination: config.destination,
+                                 lanes: config.workersGiven ? config.workers : 1)
         } else {
             driver = SwiftPackageDriver(root: config.root)
         }
@@ -65,7 +66,8 @@ public final class Engine {
 
         let bundles = try driver.bundles(workspace: workspace, injected: injected)
         guard !bundles.isEmpty else { throw MutateError.message("no test bundle found: no XCTest or Swift Testing file was compiled into a test target") }
-        let runner = MutantRunner(config: config, console: console, driver: driver, workspace: workspace, bundles: bundles, sites: sites, slots: config.isXcode ? 1 : config.workers)
+        let lanes = min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers)
+        let runner = MutantRunner(config: config, console: console, driver: driver, workspace: workspace, bundles: bundles, sites: sites, slots: lanes)
         defer { runner.shutdown() }
 
         console.phase("Starting workers")
@@ -192,7 +194,7 @@ public final class Engine {
         timings.totalMs = nowMs() - started
         return MutationRun(
             projectName: driver.name, projectRoot: config.root, results: results, tests: tests, baselineFailures: failures,
-            timings: timings, workers: config.isXcode ? 1 : config.workers, reusedFromHistory: 0, operators: config.operators.sorted { $0.rawValue < $1.rawValue },
+            timings: timings, workers: min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers), reusedFromHistory: 0, operators: config.operators.sorted { $0.rawValue < $1.rawValue },
             thresholds: (config.thresholdHigh, config.thresholdLow), scopeLabel: config.since.map { "changes since \($0)" },
             finishedAt: Date(), mutatedFiles: analyses.count, baselineOnly: config.baselineOnly
         )

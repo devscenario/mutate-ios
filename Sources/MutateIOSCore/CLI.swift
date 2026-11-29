@@ -13,7 +13,8 @@ public enum CLI {
     Options:
       --scheme NAME             Xcode scheme to test
       --destination SPEC        xcodebuild destination (default: an iPhone simulator)
-      --workers N               parallel worker processes for a package (default: half the cores, max 8)
+      --workers N               parallel workers (default for a package: half the cores, max 8; for an
+                                Xcode project 1: N > 1 runs on N simulators, creating "mutate-ios worker k")
       --operators A,B           only these operators (\(MutationOperator.allCases.map(\.rawValue).joined(separator: ", ")))
       --since REF               only lines changed since the merge base with REF (pull requests);
                                 `auto` takes the pull request's base branch from the CI environment
@@ -99,7 +100,7 @@ public enum CLI {
             throw MutateError.message("no Package.swift in \(path); pass --project or --workspace with --scheme for an Xcode project")
         }
         config.destination = options["--destination"]
-        if let n = options["--workers"] { config.workers = max(1, Int(n) ?? config.workers) }
+        if let n = options["--workers"] { config.workers = max(1, Int(n) ?? config.workers); config.workersGiven = true }
         if let ops = options["--operators"] {
             config.operators = Set(try ops.split(separator: ",").map { name in
                 guard let op = MutationOperator(rawValue: name.trimmingCharacters(in: .whitespaces).uppercased()) else { throw MutateError.message("unknown operator \(name)") }

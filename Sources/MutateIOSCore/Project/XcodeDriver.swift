@@ -6,18 +6,22 @@ final class XcodeDriver: ProjectDriver {
     let root: String
     let container: String
     let scheme: String
-    private(set) var destination: String
-    private var simulatorId: String?
+    private let requestedDestination: String?
+    private let lanes: Int
+    /// One simulator per worker lane.
+    private var simulatorIds: [String] = []
     private var appBundleIds: [String] = []
 
-    init(root: String, container: String, scheme: String, destination: String?) {
+    init(root: String, container: String, scheme: String, destination: String?, lanes: Int) {
         self.root = root
         self.container = container
         self.scheme = scheme
-        self.destination = destination ?? ""
+        self.requestedDestination = destination
+        self.lanes = max(1, lanes)
     }
 
     var name: String { scheme }
+    var maxWorkers: Int { max(1, simulatorIds.count) }
 
     private var containerFlag: [String] {
         [container.hasSuffix(".xcworkspace") ? "-workspace" : "-project", container]
@@ -25,26 +29,19 @@ final class XcodeDriver: ProjectDriver {
 
     func derivedData(_ workspace: Workspace) -> String { workspace.stateDir + "/DerivedData" }
 
+    func destination(lane: Int) -> String {
+        simulatorIds.isEmpty ? (requestedDestination ?? "") : "platform=iOS Simulator,id=\(simulatorIds[lane % simulatorIds.count])"
+    }
+
     func prepare(console: Console) throws {
-        if destination.isEmpty {
-            let json = try Shell.run(["xcrun", "simctl", "list", "devices", "available", "-j"]).output
-            guard let data = json.data(using: .utf8),
-                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let runtimes = root["devices"] as? [String: [[String: Any]]] else { throw MutateError.message("cannot list simulators") }
-            let iPhones = runtimes.filter { $0.key.contains("iOS") }.sorted { $0.key > $1.key }.flatMap { $0.value }
-                .filter { ($0["name"] as? String)?.hasPrefix("iPhone") == true }
-            guard let device = iPhones.first(where: { $0["state"] as? String == "Booted" }) ?? iPhones.first,
-                  let udid = device["udid"] as? String else { throw MutateError.message("no iPhone simulator available; pass --destination") }
-            simulatorId = udid
-            destination = "platform=iOS Simulator,id=\(udid)"
-            console.info("Simulator: \(device["name"] as? String ?? udid)")
-        } else if let range = destination.range(of: "id=") {
-            simulatorId = String(destination[range.upperBound...].prefix { $0 != "," })
+        let all = try Simulators.available()
+        guard let primary = Simulators.primary(destination: requestedDestination, in: all) else {
+            if requestedDestination != nil { return } // a destination that is not a simulator: used as given, one lane
+            throw MutateError.message("no iPhone simulator available; pass --destination")
         }
-        if let simulatorId {
-            _ = try? Shell.run(["xcrun", "simctl", "boot", simulatorId])
-            _ = try? Shell.run(["xcrun", "simctl", "bootstatus", simulatorId, "-b"])
-        }
+        let used = try Simulators.lanes(lanes, primary: primary, all: all, console: console)
+        simulatorIds = used.map(\.udid)
+        console.info("Simulator\(used.count == 1 ? "" : "s"): " + used.map(\.name).joined(separator: ", ") + (used.count > 1 ? " (\(primary.name))" : ""))
     }
 
     func sourceFiles() throws -> [String] {
@@ -59,7 +56,7 @@ final class XcodeDriver: ProjectDriver {
         let relativeContainer = container.relative(to: root)
         return try Shell.run(
             ["xcodebuild", "build-for-testing"] + [containerFlag[0], workspace.work(relativeContainer)] +
-                ["-scheme", scheme, "-destination", destination, "-derivedDataPath", derivedData(workspace),
+                ["-scheme", scheme, "-destination", destination(lane: 0), "-derivedDataPath", derivedData(workspace),
                  "-quiet", "COMPILER_INDEX_STORE_ENABLE=NO", "ONLY_ACTIVE_ARCH=YES"],
             in: workspace.workRoot, logFile: log
         )
@@ -85,7 +82,7 @@ final class XcodeDriver: ProjectDriver {
         }
         appBundleIds = findAppBundleIds(workspace)
         // An instance left by an earlier run can be killed under a new test session while it bootstraps.
-        if let simulatorId { for id in appBundleIds { _ = try? Shell.run(["xcrun", "simctl", "terminate", simulatorId, id]) } }
+        for simulator in simulatorIds { for id in appBundleIds { _ = try? Shell.run(["xcrun", "simctl", "terminate", simulator, id]) } }
         return result.sorted { $0.name < $1.name }
     }
 
@@ -96,11 +93,13 @@ final class XcodeDriver: ProjectDriver {
         return products + "/" + file
     }
 
-    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String]) throws -> Process {
+    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String], lane: Int, directory: String) throws -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        process.arguments = ["xcodebuild", "test-without-building", "-xctestrun", try xctestrun(workspace), "-destination", destination,
-                             "-only-testing:\(bundle.name)/\(bundle.workerTest)", "-test-timeouts-enabled", "NO"]
+        // Each worker keeps its own result bundle, so parallel test sessions never share one.
+        process.arguments = ["xcodebuild", "test-without-building", "-xctestrun", try xctestrun(workspace), "-destination", destination(lane: lane),
+                             "-only-testing:\(bundle.name)/\(bundle.workerTest)", "-test-timeouts-enabled", "NO",
+                             "-resultBundlePath", directory + "/result.xcresult"]
         var env: [String: String] = [:]
         for (key, value) in environment { env["TEST_RUNNER_" + key] = value; env[key] = value }
         process.environment = Shell.mergedEnvironment(env)
@@ -108,9 +107,10 @@ final class XcodeDriver: ProjectDriver {
         return process
     }
 
-    func cleanUpAfterKill(bundle: TestBundle) {
-        guard let simulatorId else { return }
-        for id in appBundleIds { _ = try? Shell.run(["xcrun", "simctl", "terminate", simulatorId, id]) }
+    func cleanUpAfterKill(bundle: TestBundle, lane: Int) {
+        guard !simulatorIds.isEmpty else { return }
+        let simulator = simulatorIds[lane % simulatorIds.count]
+        for id in appBundleIds { _ = try? Shell.run(["xcrun", "simctl", "terminate", simulator, id]) }
     }
 
     private func findAppBundleIds(_ workspace: Workspace) -> [String] {

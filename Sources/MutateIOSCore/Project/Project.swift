@@ -20,15 +20,19 @@ protocol ProjectDriver {
     /// The bundles of the built copy and their workers; [injected] maps a test file to its worker class.
     func bundles(workspace: Workspace, injected: [String: String]) throws -> [TestBundle]
     /// A process that runs [bundle]'s worker with [environment].
-    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String]) throws -> Process
+    /// [lane] is the worker's parallel lane (an Xcode run's simulator); [directory] its command directory.
+    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String], lane: Int, directory: String) throws -> Process
     /// Called when a worker is killed, to stop anything the process leaves behind.
-    func cleanUpAfterKill(bundle: TestBundle)
+    func cleanUpAfterKill(bundle: TestBundle, lane: Int)
+    /// How many workers can run at once (an Xcode run: one per simulator).
+    var maxWorkers: Int { get }
     /// Run once before the first build: boot a simulator, resolve a destination.
     func prepare(console: Console) throws
 }
 
 extension ProjectDriver {
-    func cleanUpAfterKill(bundle: TestBundle) {}
+    func cleanUpAfterKill(bundle: TestBundle, lane: Int) {}
+    var maxWorkers: Int { Int.max }
     func prepare(console: Console) throws {}
 }
 
@@ -108,7 +112,7 @@ struct SwiftPackageDriver: ProjectDriver {
         return bin + "/" + bundle
     }
 
-    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String]) throws -> Process {
+    func workerProcess(workspace: Workspace, bundle: TestBundle, environment: [String: String], lane: Int, directory: String) throws -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         process.arguments = ["xctest", "-XCTest", bundle.workerTest, bundle.name]

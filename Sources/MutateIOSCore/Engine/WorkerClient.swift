@@ -26,6 +26,7 @@ final class WorkerClient {
     private let process: Process
     private let driver: ProjectDriver
     private var seq = 0
+    private let lane: Int
     private(set) var pid: Int32 = 0
     private(set) var tests: [String] = []
     /// Test classes this process has run, to know when a class pays its first-run cost.
@@ -42,7 +43,8 @@ final class WorkerClient {
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         var env = environment
         env["MUTATE_IOS_WORKER"] = dir
-        process = try driver.workerProcess(workspace: workspace, bundle: bundle, environment: env)
+        lane = index
+        process = try driver.workerProcess(workspace: workspace, bundle: bundle, environment: env, lane: index, directory: dir)
         let log = FileManager.default.createFile(atPath: dir + "/process.log", contents: nil) ? FileHandle(forWritingAtPath: dir + "/process.log") : nil
         process.standardOutput = log ?? FileHandle.nullDevice
         process.standardError = log ?? FileHandle.nullDevice
@@ -135,7 +137,7 @@ final class WorkerClient {
         let deadline = nowMs() + 10_000
         while process.isRunning && nowMs() < deadline { usleep(10_000) }
         if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
-        driver.cleanUpAfterKill(bundle: bundle)
+        driver.cleanUpAfterKill(bundle: bundle, lane: lane)
         if !keepDirectory { try? FileManager.default.removeItem(atPath: dir) }
     }
 }
