@@ -15,7 +15,12 @@ public enum CLI {
       --destination SPEC        xcodebuild destination (default: an iPhone simulator)
       --workers N               parallel worker processes for a package (default: half the cores, max 8)
       --operators A,B           only these operators (\(MutationOperator.allCases.map(\.rawValue).joined(separator: ", ")))
-      --since REF               only lines changed since the merge base with REF (pull requests)
+      --since REF               only lines changed since the merge base with REF (pull requests);
+                                `auto` takes the pull request's base branch from the CI environment
+      --review                  comment and line annotations on the pull request (GitHub, GitLab,
+                                Bitbucket, Azure DevOps); review.md/.json and gl-code-quality.json always
+      --dashboard               upload report.json to the Stryker dashboard (STRYKER_DASHBOARD_API_KEY)
+      --dashboard-project P, --dashboard-version V, --dashboard-module M, --dashboard-url U
       --files GLOB,...          only these source files (project-relative globs)
       --exclude GLOB,...        skip these source files
       --ignore-calls a,b        also treat these calls as logging: no mutants in them or their removal
@@ -43,6 +48,7 @@ public enum CLI {
             let run = try engine.run()
             let output = config.output ?? config.root + "/.mutate-ios/report"
             _ = try Reports.write(run, to: output, console: console)
+            Reports.publish(run, config: config, reportDir: output, console: console)
             if let minimum = config.failBelow, let percent = run.score.percent, percent < minimum {
                 console.print(console.red("Score \(Format.percent(percent)) is below \(Format.percent(minimum))"))
                 return 1
@@ -60,8 +66,8 @@ public enum CLI {
         var options: [String: String] = [:]
         var flags: Set<String> = []
         let valued: Set<String> = ["--scheme", "--project", "--workspace", "--destination", "--workers", "--operators", "--since", "--files", "--exclude",
-                                   "--ignore-calls", "--output", "--timeout-factor", "--timeout-constant", "--fail-below", "--threshold-high", "--threshold-low"]
-        let boolean: Set<String> = ["--full", "--count-untested", "--no-confirm", "--baseline-only", "--verbose"]
+                                   "--ignore-calls", "--output", "--dashboard-project", "--dashboard-version", "--dashboard-module", "--dashboard-url", "--timeout-factor", "--timeout-constant", "--fail-below", "--threshold-high", "--threshold-low"]
+        let boolean: Set<String> = ["--full", "--count-untested", "--no-confirm", "--baseline-only", "--verbose", "--review", "--dashboard"]
         var i = 0
         while i < args.count {
             var arg = args[i]
@@ -101,6 +107,16 @@ public enum CLI {
             })
         }
         config.since = options["--since"]
+        if config.since == "auto" {
+            config.since = ReviewHosts.baseRef(ProcessInfo.processInfo.environment)
+            if config.since == nil { FileHandle.standardError.write(Data("mutate-ios: --since auto: not a pull request build of a CI this version knows; mutating everything\n".utf8)) }
+        }
+        config.review = flags.contains("--review")
+        config.dashboard = flags.contains("--dashboard")
+        config.dashboardProject = options["--dashboard-project"]
+        config.dashboardVersion = options["--dashboard-version"]
+        config.dashboardModule = options["--dashboard-module"]
+        config.dashboardUrl = options["--dashboard-url"]
         config.include = list(options["--files"])
         config.exclude = list(options["--exclude"])
         config.ignoredCalls = Set(list(options["--ignore-calls"]))

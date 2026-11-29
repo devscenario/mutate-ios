@@ -94,3 +94,30 @@ public enum Reports {
         return [html, json, md]
     }
 }
+
+extension Reports {
+    /// The pull-request review and the dashboard upload, when asked for. Neither ever fails the run.
+    static func publish(_ run: MutationRun, config: RunConfig, reportDir: String, console: Console, http: JsonHttp = URLSessionHttp(),
+                        env: [String: String] = ProcessInfo.processInfo.environment) {
+        guard config.review || config.dashboard else { return }
+        let model = ReportModel(run: run)
+        console.print("")
+        if config.review {
+            let review = ReviewReport(model: model, failBelow: config.failBelow, prefix: repositoryPrefix(config.root))
+            ReviewHosts.publish(review, reportDir: reportDir, env: env, http: http, console: console)
+        }
+        if config.dashboard {
+            let target = Dashboard.detect(env, project: config.dashboardProject, version: config.dashboardVersion,
+                                          module: config.dashboardModule, baseUrl: config.dashboardUrl)
+            Dashboard.publish(reportJson: StrykerJsonReporter.render(model), target: target, http: http, console: console)
+        }
+    }
+
+    /// The project root's path inside its git repository, so findings carry repository-relative paths.
+    static func repositoryPrefix(_ root: String) -> String {
+        guard let top = try? Shell.run(["git", "rev-parse", "--show-toplevel"], in: root), top.succeeded else { return "" }
+        let resolvedTop = URL(fileURLWithPath: top.output.trimmingCharacters(in: .whitespacesAndNewlines)).resolvingSymlinksInPath().path
+        let resolvedRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+        return resolvedRoot == resolvedTop ? "" : resolvedRoot.relative(to: resolvedTop)
+    }
+}

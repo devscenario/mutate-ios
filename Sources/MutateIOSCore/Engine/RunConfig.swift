@@ -26,6 +26,12 @@ public struct RunConfig: Sendable {
     public var baselineOnly = false
     public var verbose = false
     public var maxBuildRounds = 12
+    public var review = false
+    public var dashboard = false
+    public var dashboardProject: String?
+    public var dashboardVersion: String?
+    public var dashboardModule: String?
+    public var dashboardUrl: String?
 
     public init(root: String) { self.root = root }
 
