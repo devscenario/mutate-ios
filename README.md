@@ -41,6 +41,7 @@ apple/swift-algorithms (863 mutants, 224 tests) in 1 min 41 s cold, where Muter 
 
 ```bash
 brew tap devscenario/mutate-ios https://github.com/devscenario/mutate-ios
+brew trust devscenario/mutate-ios  # Homebrew loads formulae from a new tap only once it is trusted
 brew install mutate-ios            # the latest release; --HEAD builds main from source
 ```
 

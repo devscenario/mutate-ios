@@ -1,5 +1,6 @@
 # Homebrew formula, kept in this repository (a tap of its own):
 #   brew tap devscenario/mutate-ios https://github.com/devscenario/mutate-ios
+#   brew trust devscenario/mutate-ios  # Homebrew loads a new tap's formulae once it is trusted
 #   brew install mutate-ios            # the latest release
 #   brew install --HEAD mutate-ios     # main, built from source
 # The release workflow fills in url, sha256 and version for each tag.
