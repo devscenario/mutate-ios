@@ -58,6 +58,14 @@ final class MutantRunner {
 
     private func client(_ slot: Slot, _ bundle: TestBundle, active: Int? = nil) throws -> WorkerClient {
         if active == nil, let existing = slot.clients[bundle.name], existing.isAlive { return existing }
+        do { return try startClient(slot, bundle, active: active) } catch {
+            // A test session can fail to bootstrap for reasons of its own (a simulator still settling): once more.
+            console.debug("worker start failed, retrying: \(error)")
+            return try startClient(slot, bundle, active: active)
+        }
+    }
+
+    private func startClient(_ slot: Slot, _ bundle: TestBundle, active: Int?) throws -> WorkerClient {
         var env = ["MUTATE_IOS_SITES": String(sites)]
         if let active { env["MUTATE_IOS_ACTIVE"] = String(active) }
         let client = try WorkerClient(driver: driver, workspace: workspace, bundle: bundle, index: slot.index, environment: env)

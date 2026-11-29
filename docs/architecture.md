@@ -71,14 +71,19 @@ A command names the tests, the active mutant, whether to collect probes and whet
 failure. The worker runs each test in place with `XCTestSuite(forTestCaseClass:)` → `run()`: failures are
 recorded on the nested run, not on the worker's own test, and an `XCTestObservation` keeps the first
 failure message. Before each test it writes the test id to `current`, which is read only when the
-process dies.
+process dies. A process watched through `xcodebuild` is judged by the test process's own pid: a trap in
+the app is a crash at once, while `xcodebuild` lives on.
+
+The first failure in an XCTest process is slow (XCTest captures and symbolicates the call stack); with
+several workers failing at once it ran past the time budget and showed up as false timeouts. Each worker
+therefore records one deliberate failure in a throwaway test before it reports ready.
 
 | Event | Verdict | Process |
 |---|---|---|
 | a test fails | killed, after the same test passes again with no mutant active | kept |
 | the confirmation fails too | judged again on a fresh process, whose verdict stands | replaced |
 | the process dies (a trap: index out of range, overflow, force unwrap) | killed by the test in `current` | replaced |
-| no answer within 1.5 × the covering tests' baseline + 5 s | timeout | killed, replaced |
+| no answer within 1.5 × the covering tests' baseline + 5 s (+ 5 s when the process has not run those test classes yet) | timeout | killed, replaced |
 
 Packages run `--workers` processes in parallel (default: half the cores, at most 8). An Xcode scheme
 runs one worker per test bundle on one simulator.
@@ -90,6 +95,9 @@ test knows exactly which sites it reached: finer than line coverage. A mutant ru
 tests that reached its site, previous killers in the same file first, then fastest first.
 
 ## History
+
+An unchanged project (same sources, tests, manifests and project files, same options and tool version:
+`last-run.json`) returns the previous results without building or starting a worker.
 
 `.mutate-ios/history.json` stores per mutant key (`file|line|column|operator|replacement`) the verdict,
 the killer, the covering tests, the file's hash and the hashes of the covering test classes' files. A

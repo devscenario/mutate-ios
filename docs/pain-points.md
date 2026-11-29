@@ -2,13 +2,12 @@
 
 ## It is slow
 
-The established Swift tool, Muter, applies one mutant to the source, rebuilds, and runs the test
-command, for every mutant. On an app that means an incremental build, an app launch and a simulator
-test session per mutant: minutes for a handful of mutants.
+The established Swift tool, Muter, compiles its mutants in once (version 17, measured here) and then runs the project's whole test command in a new process for every mutant. On an app
+that is an `xcodebuild test` session, with an app launch, per mutant: about 14 s each on the sample app.
 
-| Cost | Per mutant elsewhere | mutate-ios |
+| Cost | Per mutant in Muter 17 | mutate-ios |
 |---|---|---|
-| Build | incremental rebuild of the mutated file and everything after it | one build of a copy with every mutant in it; reruns build incrementally |
+| Build | one build with every mutant in it (`@inlinable` code does not compile) | one build of a copy with every mutant in it, inlinable code included; reruns build incrementally |
 | Test process | `swift test` or `xcodebuild test`: process start, bundle load, app launch | one warm worker process serves every mutant; switching is one memory store |
 | Tests run | the whole suite | the tests whose probe saw the mutant's exact site; previous killers first; stop at the first failure |
 | Repeated runs | everything again | unchanged files and tests reuse the verdict |

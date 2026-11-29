@@ -84,6 +84,8 @@ final class XcodeDriver: ProjectDriver {
             }
         }
         appBundleIds = findAppBundleIds(workspace)
+        // An instance left by an earlier run can be killed under a new test session while it bootstraps.
+        if let simulatorId { for id in appBundleIds { _ = try? Shell.run(["xcrun", "simctl", "terminate", simulatorId, id]) } }
         return result.sorted { $0.name < $1.name }
     }
 

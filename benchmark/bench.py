@@ -103,7 +103,6 @@ def main():
     results["muter"] = subprocess.check_output([MUTER, "--version"]).decode().strip()
     for target in targets:
         print(target, flush=True)
-        # Copies of finished targets are removed to keep disk use small; logs and reports stay.
         if target == "shopkit":
             src = os.path.join(ROOT, "samples", "ShopKit")
             results[target] = {"mutate-ios": run_mutate_ios(target, src, []), "muter": run_muter(target, src, SPM_MUTER, [])}

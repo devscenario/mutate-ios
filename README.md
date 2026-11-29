@@ -20,19 +20,22 @@ Mutation score 66.4 %  █████████████░░░░░░
 
 ## Why it is fast
 
-Existing Swift tools rebuild the project and rerun the test suite for every mutant. mutate-ios builds
-once and never restarts a test process it does not have to:
+Muter, the established Swift tool, compiles its mutants in once (since version 17) and then runs the
+project's whole test command in a new process for every mutant: on an app, a simulator test session per
+mutant. mutate-ios builds once too, and then never starts a test process it does not have to:
 
-| Cost | Per-mutant rebuild (Muter) | mutate-ios |
+| Cost | Muter 17 | mutate-ios |
 |---|---|---|
-| Building | one build per mutant | one build of a copy with every mutant compiled in, switched at run time |
-| Test process | `swift test` / `xcodebuild test` per mutant (app launch, simulator session) | warm workers: one test process serves every mutant |
+| Building | one build with every mutant compiled in | the same, plus mutants that do not compile are found by the compiler, dropped and remembered |
+| Test process | `swift test` / `xcodebuild test` per mutant (process start, app launch, simulator session) | warm workers: one test process serves every mutant |
 | Tests per mutant | the whole suite | only the tests whose probe recorded the mutant's site, previous killers first, stop at the first failure |
-| Rerun | everything again | unchanged files and tests reuse the last verdict (`history.json`); the copy builds incrementally |
-| Pull requests | whole project | `--since origin/main`: only the lines the change touched |
+| Rerun | everything again | unchanged files and tests reuse the last verdict; an unchanged project returns at once |
+| Pull requests | a file list by hand | `--since origin/main`: only the lines the change touched |
+| `@inlinable` code (most library code) | baseline does not compile | mutated |
 
-On the sample package, 97 mutants run in under 0.4 s after one build; an unchanged rerun of the whole
-command takes 1.5 s. Measured numbers against Muter: [benchmark/RESULTS.md](benchmark/RESULTS.md).
+Measured on an M4 Pro ([benchmark/RESULTS.md](benchmark/RESULTS.md)): the sample package in 22.9 s cold and
+2.0 s warm against Muter's 84.5 s (with more mutants); the sample iOS app in 16.2 s against 168.1 s;
+apple/swift-algorithms (863 mutants, 224 tests) in 1 min 41 s cold, where Muter 17 cannot run.
 
 ## Install
 
