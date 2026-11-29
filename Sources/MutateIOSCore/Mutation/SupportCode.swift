@@ -79,6 +79,12 @@ enum SupportCode {
             }
         }
 
+        fileprivate final class __MutateWarmUp: XCTestCase {
+            func testFirstFailure() {
+                if ProcessInfo.processInfo.environment["MUTATE_IOS_WORKER"] != nil { XCTFail("mutate-ios worker warm-up") }
+            }
+        }
+
         fileprivate final class __MutateWorkerLoop: NSObject, XCTestObservation {
             let dir: String
             var classes: [String: XCTestCase.Type] = [:]
@@ -91,6 +97,9 @@ enum SupportCode {
             func serve() {
                 index(XCTestSuite.default)
                 XCTestObservationCenter.shared.addTestObserver(self)
+                // The first failure in a process is slow (XCTest captures and symbolicates the call stack):
+                // pay it here, not in the first mutant's time budget.
+                for test in XCTestSuite(forTestCaseClass: __MutateWarmUp.self).tests { test.run() }
                 write(["pid": Int(getpid()), "tests": ids], to: "ready.json")
                 var seq = 0
                 var idle = 0
@@ -160,7 +169,7 @@ enum SupportCode {
                 guard let testCase = test as? XCTestCase else { return }
                 let cls = type(of: testCase)
                 let name = String(describing: cls)
-                if name.hasPrefix("\(workerClassPrefix)") { return }
+                if name.hasPrefix("__Mutate") { return }
                 classes[name] = cls
                 ids.append("\\(name)/\\(Self.method(of: test))")
             }

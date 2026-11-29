@@ -70,3 +70,19 @@ enum TestClasses {
         return result
     }
 }
+
+/// The previous run's results, returned as they are when nothing it depends on changed.
+struct LastRun: Codable {
+    var fingerprint: String
+    var results: [MutantResult]
+    var tests: [TestOutcome]
+    var failures: [TestOutcome]
+
+    static func load(_ path: String) -> LastRun? {
+        FileManager.default.contents(atPath: path).flatMap { try? JSONDecoder().decode(LastRun.self, from: $0) }
+    }
+
+    func save(_ path: String) throws {
+        try JSONEncoder().encode(self).write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+}

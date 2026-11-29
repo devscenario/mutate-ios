@@ -52,6 +52,18 @@ enum ProjectFiles {
         return result.sorted()
     }
 
+    /// Manifests and project files: a change there can change every verdict.
+    static func buildFiles(under root: String) -> [String] {
+        var result: [String] = []
+        guard let enumerator = FileManager.default.enumerator(atPath: root) else { return [] }
+        while let path = enumerator.nextObject() as? String {
+            let name = (path as NSString).lastPathComponent
+            if skippedDirectories.contains(name) { enumerator.skipDescendants(); continue }
+            if ["Package.swift", "Package.resolved", "project.pbxproj"].contains(name) || name.hasSuffix(".xcscheme") || name.hasSuffix(".xcconfig") { result.append(path) }
+        }
+        return result.sorted()
+    }
+
     static func read(_ root: String, _ path: String) -> String { (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? "" }
 
     static func isXCTestFile(_ source: String) -> Bool {

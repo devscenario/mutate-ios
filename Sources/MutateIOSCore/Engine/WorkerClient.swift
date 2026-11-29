@@ -30,6 +30,8 @@ final class WorkerClient {
     private(set) var tests: [String] = []
     /// Test classes this process has run, to know when a class pays its first-run cost.
     var warmClasses: Set<String> = []
+    /// Keep the command directory and process log after a kill (`--verbose`), to see what the process did.
+    var keepDirectory = false
 
     init(driver: ProjectDriver, workspace: Workspace, bundle: TestBundle, index: Int, environment: [String: String]) throws {
         self.driver = driver
@@ -64,7 +66,12 @@ final class WorkerClient {
         return false
     }
 
-    var isAlive: Bool { process.isRunning }
+    /// The launcher (`xcodebuild`) can outlive the test process it started, so the test process's own
+    /// pid decides: a trap in the app under test is a crash at once, not a timeout.
+    var isAlive: Bool {
+        guard process.isRunning else { return false }
+        return pid <= 0 || Darwin.kill(pid, 0) == 0 || errno == EPERM
+    }
 
     var logTail: String {
         let text = (try? String(contentsOfFile: dir + "/process.log", encoding: .utf8)) ?? ""
@@ -106,7 +113,7 @@ final class WorkerClient {
                 try? FileManager.default.removeItem(atPath: out)
                 return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             }
-            if !process.isRunning { return nil }
+            if !isAlive { return nil }
             spins += 1
             usleep(spins < 200 ? 100 : 1000)
         }
@@ -129,5 +136,6 @@ final class WorkerClient {
         while process.isRunning && nowMs() < deadline { usleep(10_000) }
         if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
         driver.cleanUpAfterKill(bundle: bundle)
+        if !keepDirectory { try? FileManager.default.removeItem(atPath: dir) }
     }
 }

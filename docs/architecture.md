@@ -33,8 +33,8 @@ return (__mutate_on(1, 2) ? (subtotal > minimum) : __mutate_is(3) ? (subtotal < 
   whichever mutant is active.
 - Statement mutants (a removed call) become `if !__mutate_on(site, id) { call() }`.
 - Nested sites nest: the inner site's chain appears in each outer variant, so every combination of
-  inner and outer stays reachable with only one mutant active. Operands longer than 6000 characters are
-  not wrapped again, a guard against exponential growth.
+  inner and outer stays reachable with only one mutant active. A binary expression whose rewritten
+  text exceeds 6000 characters gets no mutants of its own, a guard against exponential growth.
 - The helpers are `fileprivate` and appended to each rewritten file, so nothing is added to a target or a
   manifest. They are `nonisolated` on Swift 6.2 and later (default main-actor isolation).
 

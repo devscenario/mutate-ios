@@ -38,11 +38,19 @@ public final class Engine {
         if analyses.isEmpty { return finish(started: started, results: [], tests: [], failures: [], analyses: []) }
 
         let testFiles = try driver.testFiles()
+        let fingerprint = self.fingerprint(analyses: analyses, testFiles: testFiles, changed: changed)
+        if !config.full, !config.baselineOnly, let last = LastRun.load(lastRunPath), last.fingerprint == fingerprint {
+            console.info("nothing changed since the last run: its results stand (--full to run again)")
+            var run = finish(started: started, results: last.results, tests: last.tests, failures: last.failures, analyses: analyses)
+            run.reusedFromHistory = last.results.filter { $0.status != .ignored }.count
+            return run
+        }
         let injected = Dictionary(uniqueKeysWithValues: testFiles.enumerated().map { ($0.element, "\(SupportCode.workerClassPrefix)\($0.offset)") })
         console.phase("Building the schemata copy")
         phase = nowMs()
         var compileErrors: [Int: String] = [:]
-        let knownErrors = config.full ? [:] : (History.load(historyPath).compileErrors ?? [:])
+        // Whether a variant compiles depends on the code, not on earlier verdicts: kept even with --full.
+        let knownErrors = History.load(historyPath).compileErrors ?? [:]
         for (index, analysis) in analyses.enumerated() {
             let known = analysis.mutants.filter { knownErrors["\(analysis.sourceHash)|\($0.key)"] != nil }
             guard !known.isEmpty else { continue }
@@ -96,15 +104,37 @@ public final class Engine {
             var history = config.full ? History() : History.load(historyPath)
             history.update(with: results.filter { !$0.isUntestedFile }, analysedFiles: Set(analyses.map(\.path)),
                            fileHashes: plan.fileHashes, classHashes: plan.classHashes)
-            history.compileErrors = Dictionary(results.filter(\.isCompileError).map {
-                ("\(plan.fileHashes[$0.mutant.file] ?? "")|\($0.mutant.key)", String(($0.message ?? "").dropFirst("does not compile: ".count)))
-            }, uniquingKeysWith: { a, _ in a })
+            // Known compile errors stay while their file is unchanged, whatever operators this run used.
+            let currentHashes = Set(plan.fileHashes.values)
+            let analysed = Set(analyses.map(\.path))
+            var known = (History.load(historyPath).compileErrors ?? [:]).filter { key, _ in
+                let parts = key.split(separator: "|", maxSplits: 2)
+                return parts.count == 3 && (currentHashes.contains(String(parts[0])) || !analysed.contains(String(parts[1])))
+            }
+            for result in results where result.isCompileError {
+                known["\(plan.fileHashes[result.mutant.file] ?? "")|\(result.mutant.key)"] = String((result.message ?? "").dropFirst("does not compile: ".count))
+            }
+            history.compileErrors = known
             try? history.save(historyPath)
+            try? LastRun(fingerprint: fingerprint, results: results, tests: baseline, failures: failures).save(lastRunPath)
         }
         return run
     }
 
     var historyPath: String { workspace.stateDir + "/history.json" }
+    var lastRunPath: String { workspace.stateDir + "/last-run.json" }
+
+    /// Everything a run's verdicts depend on: sources, tests, build files, options and the tool itself.
+    private func fingerprint(analyses: [FileAnalysis], testFiles: [String], changed: [String: Set<Int>]?) -> String {
+        var parts = [Version.current, config.operators.map(\.rawValue).sorted().joined(separator: ","), config.ignoredCalls.sorted().joined(separator: ","),
+                     "\(config.countUntested)", "\(config.timeoutFactor)", "\(config.timeoutConstantMs)", "\(config.confirmKills)",
+                     config.scheme ?? "", config.destination ?? ""]
+        parts += analyses.map { "\($0.path)=\($0.sourceHash)" }
+        parts += testFiles.map { "\($0)=\(contentHash(ProjectFiles.read(config.root, $0)))" }
+        parts += ProjectFiles.buildFiles(under: config.root).map { "\($0)=\(contentHash(ProjectFiles.read(config.root, $0)))" }
+        if let changed { parts += changed.keys.sorted().map { "\($0):\(changed[$0]!.sorted())" } }
+        return contentHash(parts.joined(separator: "\n"))
+    }
 
     var analyzerOptions: Analyzer.Options {
         var options = Analyzer.Options()

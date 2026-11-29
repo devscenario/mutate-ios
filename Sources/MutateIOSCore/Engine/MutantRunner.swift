@@ -61,6 +61,7 @@ final class MutantRunner {
         var env = ["MUTATE_IOS_SITES": String(sites)]
         if let active { env["MUTATE_IOS_ACTIVE"] = String(active) }
         let client = try WorkerClient(driver: driver, workspace: workspace, bundle: bundle, index: slot.index, environment: env)
+        client.keepDirectory = config.verbose
         guard client.waitReady(timeoutMs: readyTimeoutMs) else {
             let tail = client.logTail
             client.kill()
@@ -213,6 +214,9 @@ final class MutantRunner {
 
     private func runSwitched(_ mutant: Mutant, _ tests: [String], _ bundle: TestBundle, _ slot: Slot, _ budget: Int, retry: Bool) -> Verdict {
         guard let worker = try? client(slot, bundle) else { return Verdict(status: .runError, message: "worker did not start", testsRun: 0) }
+        // A process that has not run these classes yet pays their first-run costs inside the budget.
+        let cold = tests.contains { !worker.warmClasses.contains(String($0.split(separator: "/").first ?? "")) }
+        let budget = budget + (cold ? config.timeoutConstantMs : 0)
         switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget) {
         case .timedOut:
             return Verdict(status: .timeout, message: "no answer within \(Format.duration(budget))", testsRun: tests.count)
