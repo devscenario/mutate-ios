@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Also run the iOS sample app on a simulator (slow)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# macOS minutes count 10x: one job, cached builds, the simulator run only on request.
+jobs:
+  build-test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            samples/ShopKit/.mutate-ios
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: Toolchain
+        run: swift --version
+      - name: Build
+        run: swift build -c release
+      - name: Unit tests
+        run: swift test
+      - name: Sample package, end to end
+        run: .build/release/mutate-ios samples/ShopKit --fail-below 50
+      - name: Sample app on a simulator
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.app }}
+        run: .build/release/mutate-ios --project samples/TipJar/TipJar.xcodeproj --scheme TipJar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: samples/ShopKit/.mutate-ios/report
+          if-no-files-found: ignore
