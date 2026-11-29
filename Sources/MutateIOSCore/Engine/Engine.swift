@@ -64,7 +64,7 @@ public final class Engine {
         let sites = (analyses.flatMap { $0.mutants.map(\.site) }.max() ?? 0) + 1
 
         let bundles = try driver.bundles(workspace: workspace, injected: injected)
-        guard !bundles.isEmpty else { throw MutateError.message("no XCTest bundle with tests found (Swift Testing @Test functions are not run yet)") }
+        guard !bundles.isEmpty else { throw MutateError.message("no test bundle found: no XCTest or Swift Testing file was compiled into a test target") }
         let runner = MutantRunner(config: config, console: console, driver: driver, workspace: workspace, bundles: bundles, sites: sites, slots: config.isXcode ? 1 : config.workers)
         defer { runner.shutdown() }
 

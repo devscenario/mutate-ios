@@ -66,8 +66,9 @@ enum ProjectFiles {
 
     static func read(_ root: String, _ path: String) -> String { (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? "" }
 
-    static func isXCTestFile(_ source: String) -> Bool {
-        source.contains("import XCTest") && !source.contains("XCUIApplication")
+    /// A unit-test file (XCTest or Swift Testing); UI tests drive the app from outside and are skipped.
+    static func isUnitTestFile(_ source: String) -> Bool {
+        isTestSource(source) && !source.contains("XCUIApplication")
     }
 
     static func isTestSource(_ source: String) -> Bool {
@@ -87,7 +88,7 @@ struct SwiftPackageDriver: ProjectDriver {
     }
 
     func testFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isXCTestFile(ProjectFiles.read(root, $0)) }
+        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
     }
 
     func build(workspace: Workspace, log: String) throws -> Shell.Result {

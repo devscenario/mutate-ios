@@ -60,12 +60,22 @@ inside them are marked static (syntactically) and run in a fresh worker started 
 
 ## Workers
 
-A worker is an ordinary XCTest method, `__MutateIOSWorker_<n>.testWorker`, appended to each XCTest file
-of the copy. Outside a mutation run it returns at once. With `MUTATE_IOS_WORKER=<dir>` it indexes
+A worker is an ordinary XCTest method, `__MutateIOSWorker_<n>.testWorker`, appended to each unit-test file
+(XCTest or Swift Testing) of the copy. Outside a mutation run it returns at once. With `MUTATE_IOS_WORKER=<dir>` it indexes
 `XCTestSuite.default`, writes `ready.json` and serves commands from that directory for the life of the
 process: `in-<n>.json` → `out-<n>.json`, each written to a temporary name and renamed. Files work the
 same for a host process (`xcrun xctest`) and a simulator (`xcodebuild test-without-building
 -only-testing:<target>/<worker>`, environment through `TEST_RUNNER_`).
+
+Swift Testing (`@Test`) runs in the same process. The worker finds the library's JSON ABI entry point
+with `dlsym("swt_abiv0_getEntryPoint")` (no `import Testing` in the injected code, so it works in targets
+that do not use it), lists the `@Test` functions once (`{"listTests": true}`), and runs one at a time with
+`{"filter": [<escaped test id>], "parallel": false}`, reading the event records: `issueRecorded` (a failure
+unless known or a warning), `testSkipped`, `testEnded`. The call is async; the worker's thread spins its run
+loop until it returns, so `@MainActor` tests run. A call costs about 2 ms. Test ids are `Module.Suite/name()`
+(`Module/name()` for a free function); history tracks a suite by the file that declares it and a free
+function by its test directory's files. A target with only Swift Testing files gets the worker too: the
+injected code imports XCTest, which every test target links.
 
 A command names the tests, the active mutant, whether to collect probes and whether to stop at the first
 failure. The worker runs each test in place with `XCTestSuite(forTestCaseClass:)` → `run()`: failures are

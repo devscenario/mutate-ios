@@ -97,7 +97,7 @@ public struct TestOutcome: Codable, Sendable {
     public var status: TestStatus
     public var durationMs: Double
     public var message: String?
-    public var className: String { String(id.split(separator: "/").first ?? Substring(id)) }
+    public var className: String { TestId.className(id) }
     public var name: String { String(id.split(separator: "/").last ?? Substring(id)) }
 }
 
@@ -152,4 +152,20 @@ public struct MutationRun: Sendable {
     public var baselineOnly: Bool
 
     public var score: Score { Score.of(results) }
+}
+
+/// Test ids: `Class/method` for XCTest, `Module.Suite/name()` (suites may nest) for Swift Testing.
+public enum TestId {
+    /// Everything before the last `/`.
+    public static func className(_ id: String) -> String {
+        id.lastIndex(of: "/").map { String(id[..<$0]) } ?? id
+    }
+
+    /// The key the history tracks a test's source by: the innermost type name (`Suite`, `CartTests`),
+    /// or the module for free `@Test` functions.
+    static func historyKey(_ id: String) -> String {
+        let cls = className(id)
+        let last = cls.split(separator: "/").last.map(String.init) ?? cls
+        return last.split(separator: ".").last.map(String.init) ?? last
+    }
 }

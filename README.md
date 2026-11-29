@@ -45,7 +45,8 @@ swift build -c release
 cp .build/release/mutate-ios /usr/local/bin/
 ```
 
-Needs Xcode 16 or later (Swift 5.10+ in the code under test).
+Needs Xcode 16 or later (Swift 5.10+ in the code under test). Runs XCTest and Swift Testing (`@Test`)
+tests, mixed in one target or apart.
 
 ## Use
 
@@ -131,7 +132,7 @@ mutants are not run again.
 
 ## Not yet
 
-Objective-C, Swift Testing (`@Test`) tests (XCTest only for now), parallel simulators for Xcode projects
+Objective-C, parallel simulators for Xcode projects
 (one worker per test bundle today), an Xcode source-editor extension, Xcode Cloud recipe, pull-request
 comments and line annotations (`--review` in mutate-jvm).
 

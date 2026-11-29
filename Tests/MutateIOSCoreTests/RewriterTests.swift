@@ -129,6 +129,19 @@ final class RewriterTests: XCTestCase {
         XCTAssertEqual(ops(a), ["MATH b * 2 → b / 2"])
     }
 
+    /// The worker appended to a test file type-checks in Swift 6 language mode, next to XCTest and Swift Testing.
+    func testWorkerTypeChecksInSwift6Mode() throws {
+        let dir = NSTemporaryDirectory() + "mutate-ios-tests-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let test = "import XCTest\nfinal class ATests: XCTestCase { func testA() { XCTAssertTrue(true) } }\n"
+        try (test + SupportCode.worker(index: 0)).write(toFile: dir + "/ATests.swift", atomically: true, encoding: .utf8)
+        let platform = try Shell.run(["xcrun", "--sdk", "macosx", "--show-sdk-platform-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let result = try Shell.run(["xcrun", "--sdk", "macosx", "swiftc", "-typecheck", "-swift-version", "6",
+                                    "-F", platform + "/Developer/Library/Frameworks", "-I", platform + "/Developer/usr/lib", dir + "/ATests.swift"])
+        XCTAssertTrue(result.succeeded, result.output)
+    }
+
     /// The generated file, support code included, type-checks with the real compiler.
     func testSchemataTypeChecks() throws {
         let source = """

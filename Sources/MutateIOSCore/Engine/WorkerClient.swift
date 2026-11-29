@@ -88,7 +88,7 @@ final class WorkerClient {
             WorkerTestResult(id: r["id"] as? String ?? "", status: TestStatus(rawValue: r["status"] as? String ?? "") ?? .failed,
                              ms: r["ms"] as? Double ?? 0, message: r["message"] as? String, hits: r["hits"] as? [Int] ?? [])
         }
-        for test in tests { if let cls = test.split(separator: "/").first { warmClasses.insert(String(cls)) } }
+        for test in tests { warmClasses.insert(TestId.className(test)) }
         return .results(results)
     }
 

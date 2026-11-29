@@ -52,7 +52,7 @@ final class XcodeDriver: ProjectDriver {
     }
 
     func testFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isXCTestFile(ProjectFiles.read(root, $0)) }
+        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
     }
 
     func build(workspace: Workspace, log: String) throws -> Shell.Result {

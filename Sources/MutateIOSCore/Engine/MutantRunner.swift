@@ -89,7 +89,7 @@ final class MutantRunner {
     func baseline() -> [TestOutcome] {
         var outcomes: [TestOutcome] = []
         var shares = Array(repeating: [String](), count: slots.count)
-        let classes = Dictionary(grouping: allTests) { $0.split(separator: "/").first.map(String.init) ?? $0 }
+        let classes = Dictionary(grouping: allTests, by: TestId.className)
         for (i, cls) in classes.keys.sorted().enumerated() { shares[i % slots.count] += classes[cls]! }
         DispatchQueue.concurrentPerform(iterations: slots.count) { i in
             let results = baselineShare(slots[i], shares[i])
@@ -223,7 +223,7 @@ final class MutantRunner {
     private func runSwitched(_ mutant: Mutant, _ tests: [String], _ bundle: TestBundle, _ slot: Slot, _ budget: Int, retry: Bool) -> Verdict {
         guard let worker = try? client(slot, bundle) else { return Verdict(status: .runError, message: "worker did not start", testsRun: 0) }
         // A process that has not run these classes yet pays their first-run costs inside the budget.
-        let cold = tests.contains { !worker.warmClasses.contains(String($0.split(separator: "/").first ?? "")) }
+        let cold = tests.contains { !worker.warmClasses.contains(TestId.className($0)) }
         let budget = budget + (cold ? config.timeoutConstantMs : 0)
         switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget) {
         case .timedOut:

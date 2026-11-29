@@ -1,21 +1,30 @@
-import XCTest
+import Testing
 @testable import ShopKit
 
-final class ValidationTests: XCTestCase {
-    func testEmail() {
-        XCTAssertTrue(Validation.isValidEmail("ana@example.com"))
-        XCTAssertFalse(Validation.isValidEmail("ana@elsewhere.com"))
-        XCTAssertFalse(Validation.isValidEmail("@example.com"))
+/// Swift Testing, next to the XCTest files of the same target: mutate-ios runs both.
+@Suite struct ValidationTests {
+    @Test(arguments: ["ana@example.com", "Ana@Example.ORG"])
+    func acceptsAllowedDomains(_ email: String) {
+        #expect(Validation.isValidEmail(email))
     }
 
-    func testCardNumber() {
-        XCTAssertTrue(Validation.isValidCardNumber("4539 1488 0343 6467"))
-        XCTAssertFalse(Validation.isValidCardNumber("4539 1488 0343 6468"))
-        XCTAssertFalse(Validation.isValidCardNumber("1234"))
+    @Test func rejectsOtherDomainsAndEmptyNames() {
+        #expect(!Validation.isValidEmail("ana@elsewhere.com"))
+        #expect(!Validation.isValidEmail("@example.com"))
     }
 
-    func testPassword() {
-        XCTAssertTrue(Validation.isStrongPassword("Secret12345"))
-        XCTAssertFalse(Validation.isStrongPassword("secret12345"))
+    @Test func cardNumber() {
+        #expect(Validation.isValidCardNumber("4539 1488 0343 6467"))
+        #expect(!Validation.isValidCardNumber("4539 1488 0343 6468"))
+        #expect(!Validation.isValidCardNumber("1234"))
     }
+
+    @Test func password() {
+        #expect(Validation.isStrongPassword("Secret12345"))
+        #expect(!Validation.isStrongPassword("secret12345"))
+    }
+}
+
+@Test func moneyDescriptionPadsCents() {
+    #expect(Money(cents: 1205).description == "12.05")
 }

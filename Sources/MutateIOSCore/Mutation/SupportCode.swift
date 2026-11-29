@@ -94,8 +94,15 @@ enum SupportCode {
 
             init(dir: String) { self.dir = dir }
 
+            /// Swift Testing in the same process, when the bundle has `@Test` functions.
+            let swiftTesting = __MutateSwiftTesting()
+
             func serve() {
                 index(XCTestSuite.default)
+                if let swiftTesting {
+                    swiftTesting.index()
+                    ids += swiftTesting.order
+                }
                 XCTestObservationCenter.shared.addTestObserver(self)
                 // The first failure in a process is slow (XCTest captures and symbolicates the call stack):
                 // pay it here, not in the first mutant's time budget.
@@ -149,6 +156,7 @@ enum SupportCode {
             }
 
             func runTest(_ id: String) -> (String, String?) {
+                if let swiftTesting, swiftTesting.ids[id] != nil { return swiftTesting.run(id) }
                 let parts = id.split(separator: "/")
                 guard parts.count == 2, let cls = classes[String(parts[0])] else { return ("FAILED", "unknown test \\(id)") }
                 let suite = XCTestSuite(forTestCaseClass: cls)
@@ -188,6 +196,7 @@ enum SupportCode {
                 rename(tmp, dir + "/" + name)
             }
         }
+        \(swiftTestingRunner)
         #if compiler(>=6.2)
         \(attach(prefix: "nonisolated "))
         #else
@@ -195,4 +204,94 @@ enum SupportCode {
         #endif
         """
     }
+
+    /// Runs Swift Testing (`@Test`) functions in the worker's process through the library's JSON ABI
+    /// entry point (`swt_abiv0_getEntryPoint`), found with `dlsym`, so the file never imports `Testing`.
+    /// One test per call, serially, while this thread spins its run loop so main-actor tests can run.
+    static let swiftTestingRunner = """
+    fileprivate final class __MutateSwiftTesting: @unchecked Sendable {
+        typealias EntryPoint = @convention(thin) @Sendable (UnsafeRawBufferPointer?, @escaping @Sendable (UnsafeRawBufferPointer) -> Void) async throws -> Bool
+        let entry: EntryPoint
+        /// mutate-ios test id (`Module.Suite/name()`) → Swift Testing test id.
+        var ids: [String: String] = [:]
+        var order: [String] = []
+
+        init?() {
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "swt_abiv0_getEntryPoint") else { return nil }
+            let get = unsafeBitCast(symbol, to: (@convention(c) () -> UnsafeRawPointer).self)
+            entry = unsafeBitCast(get(), to: EntryPoint.self)
+        }
+
+        func call(_ configuration: [String: Any]) -> [[String: Any]] {
+            final class Sink: @unchecked Sendable {
+                let lock = NSLock()
+                var records: [[String: Any]] = []
+                var done = false
+            }
+            let sink = Sink()
+            let data = (try? JSONSerialization.data(withJSONObject: configuration)) ?? Data("{}".utf8)
+            let entry = self.entry
+            Task.detached {
+                let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: data.count, alignment: 1)
+                data.copyBytes(to: buffer)
+                defer { buffer.deallocate() }
+                _ = try? await entry(UnsafeRawBufferPointer(buffer)) { record in
+                    guard let object = try? JSONSerialization.jsonObject(with: Data(record)) as? [String: Any] else { return }
+                    sink.lock.withLock { sink.records.append(object) }
+                }
+                sink.lock.withLock { sink.done = true }
+            }
+            while true {
+                if sink.lock.withLock({ sink.done }) { return sink.lock.withLock { sink.records } }
+                _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.001))
+            }
+        }
+
+        func index() {
+            for record in call(["listTests": true]) {
+                guard record["kind"] as? String == "test", let payload = record["payload"] as? [String: Any],
+                      payload["kind"] as? String == "function", let id = payload["id"] as? String else { continue }
+                var short = Self.shortId(id)
+                if ids[short] != nil { short += "@" + (id.split(separator: "/").last.map(String.init) ?? id) }
+                ids[short] = id
+                order.append(short)
+            }
+        }
+
+        /// `Module.Suite/name()/File.swift:3:4` → `Module.Suite/name()`; `Module.name()/…` → `Module/name()`.
+        static func shortId(_ id: String) -> String {
+            var parts = id.split(separator: "/").map(String.init)
+            if parts.count > 1, parts.last!.contains(".swift:") { parts.removeLast() }
+            if parts.count == 1, let paren = parts[0].firstIndex(of: "("), let dot = parts[0][..<paren].lastIndex(of: ".") {
+                return String(parts[0][..<dot]) + "/" + String(parts[0][parts[0].index(after: dot)...])
+            }
+            return parts.joined(separator: "/")
+        }
+
+        func run(_ short: String) -> (String, String?) {
+            guard let id = ids[short] else { return ("FAILED", "unknown test \\(short)") }
+            var status = "FAILED", message: String? = "did not run"
+            var failed = false
+            for record in call(["filter": [NSRegularExpression.escapedPattern(for: id)], "parallel": false]) {
+                guard record["kind"] as? String == "event", let event = record["payload"] as? [String: Any] else { continue }
+                switch event["kind"] as? String {
+                case "issueRecorded":
+                    let issue = event["issue"] as? [String: Any] ?? [:]
+                    if issue["isFailure"] as? Bool ?? true, !(issue["isKnown"] as? Bool ?? false), !failed {
+                        failed = true
+                        message = (event["messages"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.first ?? "issue recorded"
+                    }
+                case "testSkipped" where event["testID"] as? String == id:
+                    return ("SKIPPED", nil)
+                case "testEnded" where event["testID"] as? String == id:
+                    status = failed ? "FAILED" : "PASSED"
+                    if !failed { message = nil }
+                default:
+                    break
+                }
+            }
+            return (status, message)
+        }
+    }
+    """
 }

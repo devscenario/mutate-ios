@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		2288924240BE990D6AC9E32B /* TipCalculatorModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */; };
+		36E5B79127DF5A11D5409A67 /* SplitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197ECC17C880595267894EE9 /* SplitTests.swift */; };
 		92536BB352282FD784DC8A97 /* TipCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95D059729D90A28033703451 /* TipCalculatorTests.swift */; };
 		B8BEF9DBB4BAE8E7EA28DEF0 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BFB60477702ECF0ADBDAC7 /* ContentView.swift */; };
 		C2AD55AC16EBE3E44FE2839E /* TipJarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C44485EAB5A41DFFF27EC07 /* TipJarApp.swift */; };
@@ -26,6 +27,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		197ECC17C880595267894EE9 /* SplitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitTests.swift; sourceTree = "<group>"; };
 		3C44485EAB5A41DFFF27EC07 /* TipJarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipJarApp.swift; sourceTree = "<group>"; };
 		459F23FC7D5575AD9F5008DD /* TipCalculatorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCalculatorModel.swift; sourceTree = "<group>"; };
 		944C9BE5D524C8F1259E13E4 /* TipJarTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TipJarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -71,6 +73,7 @@
 		9D573108A6E83F19EE704237 /* TipJarTests */ = {
 			isa = PBXGroup;
 			children = (
+				197ECC17C880595267894EE9 /* SplitTests.swift */,
 				B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */,
 				95D059729D90A28033703451 /* TipCalculatorTests.swift */,
 			);
@@ -168,6 +171,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				36E5B79127DF5A11D5409A67 /* SplitTests.swift in Sources */,
 				2288924240BE990D6AC9E32B /* TipCalculatorModelTests.swift in Sources */,
 				92536BB352282FD784DC8A97 /* TipCalculatorTests.swift in Sources */,
 			);

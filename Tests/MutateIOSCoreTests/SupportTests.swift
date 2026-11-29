@@ -152,3 +152,27 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(Hints.survivor(m), "They differ only when `age` equals `18`, and no test has that case: add one and assert which branch it takes.")
     }
 }
+
+final class TestIdTests: XCTestCase {
+    func testClassIsEverythingBeforeTheLastSlash() {
+        XCTAssertEqual(TestId.className("CartTests/testAdd"), "CartTests")
+        XCTAssertEqual(TestId.className("ShopKitTests.Outer/Inner/check()"), "ShopKitTests.Outer/Inner")
+        XCTAssertEqual(TestOutcome(id: "ShopKitTests.Outer/Inner/check()", status: .passed, durationMs: 0).name, "check()")
+    }
+
+    func testHistoryKeyIsTheInnermostTypeOrTheModule() {
+        XCTAssertEqual(TestId.historyKey("CartTests/testAdd"), "CartTests")
+        XCTAssertEqual(TestId.historyKey("ShopKitTests.ValidationTests/password()"), "ValidationTests")
+        XCTAssertEqual(TestId.historyKey("ShopKitTests/moneyDescription()"), "ShopKitTests")
+    }
+
+    func testSwiftTestingSuitesAndModulesHaveHashes() {
+        let root = NSTemporaryDirectory() + "mutate-ios-tests-\(UUID().uuidString)"
+        try? FileManager.default.createDirectory(atPath: root + "/Tests/ShopKitTests", withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        try? "import Testing\n@Suite struct ValidationTests {}\n@Test func free() {}\n".write(toFile: root + "/Tests/ShopKitTests/V.swift", atomically: true, encoding: .utf8)
+        let hashes = TestClasses.hashes(root: root, testFiles: ["Tests/ShopKitTests/V.swift"])
+        XCTAssertNotNil(hashes["ValidationTests"])
+        XCTAssertNotNil(hashes["ShopKitTests"], "free @Test functions are tracked by their test module's files")
+    }
+}
