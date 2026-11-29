@@ -7,6 +7,7 @@ let package = Package(
     products: [.library(name: "ShopKit", targets: ["ShopKit"])],
     targets: [
         .target(name: "ShopKit"),
-        .testTarget(name: "ShopKitTests", dependencies: ["ShopKit"]),
+        .target(name: "LegacyPricing"),
+        .testTarget(name: "ShopKitTests", dependencies: ["ShopKit", "LegacyPricing"]),
     ]
 )

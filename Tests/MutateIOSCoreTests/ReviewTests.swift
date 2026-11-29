@@ -125,4 +125,10 @@ final class ReviewTests: XCTestCase {
         env["CI_PULL_REQUEST_HTML_URL"] = "https://bitbucket.org/ws/app/pull-requests/9"
         XCTAssertEqual(ReviewHosts.detect(env)?.1.repository, "ws/app")
     }
+
+    func testXcodeWarningsAreCompilerStyleLines() {
+        let lines = Reports.xcodeWarnings(model(), root: "/repo")
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertTrue(lines[0].hasPrefix("/repo/Sources/A.swift:10:5: warning: mutate-ios: surviving mutant: 'a < 0' → 'a <= 0'. They differ only when"))
+    }
 }

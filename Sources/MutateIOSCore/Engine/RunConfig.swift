@@ -29,6 +29,8 @@ public struct RunConfig: Sendable {
     public var verbose = false
     public var maxBuildRounds = 12
     public var review = false
+    /// Print survivors as `path:line:col: warning:` lines for Xcode's issue navigator.
+    public var xcodeWarnings = false
     public var dashboard = false
     public var dashboardProject: String?
     public var dashboardVersion: String?

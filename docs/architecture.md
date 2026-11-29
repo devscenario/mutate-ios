@@ -53,6 +53,23 @@ expression in reasonable time") drops the outermost site of the statement first;
 only if they fail in a later round. Mutant ids never change between rounds. Dropped mutants are stored
 in `history.json` with the file's hash, so the next run leaves them out before its first build.
 
+### Objective-C and C
+
+`Mutation/ObjC/CMutator.swift` handles `.m` and `.c` files without a compiler front end: `CTokenizer`
+drops comments, strings stay single tokens, preprocessor lines are skipped, and brackets are matched. The
+condition of each `if`/`while`/`for` and each `return` expression go through a precedence parser over the
+tokens: `?:`, `,` and assignments split an expression into parts; the lowest-precedence binary operator in
+a binary position (after an operand: an identifier, a literal, `)` or `]`) splits it into operands, with
+the full C precedence table so `&`, `|`, `<<` and `*` group correctly even though they are not mutated.
+A paren group followed by an operand is a cast and stays whole; message sends and calls stay whole. The
+declared return type comes from the method signature (`- (BOOL)…`) or the C function's prefix; a `return`
+inside a block literal has none.
+
+The helpers are `static` C functions prepended to the file with the same `MUTATE_IOS_STATE` handshake as
+the Swift ones, then `#line 1`, so compiler errors name the user's lines. Errors map back by tokenising
+the rewritten text and finding the `( variant )` branch that holds the error's position; failing that,
+the first site on the line.
+
 ### Static initialisers
 
 `static let` and global initialisers run once per process, so switching later has no effect. Sites

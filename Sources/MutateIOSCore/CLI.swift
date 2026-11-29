@@ -20,6 +20,7 @@ public enum CLI {
                                 `auto` takes the pull request's base branch from the CI environment
       --review                  comment and line annotations on the pull request (GitHub, GitLab,
                                 Bitbucket, Azure DevOps); review.md/.json and gl-code-quality.json always
+      --xcode-warnings          print survivors as warnings Xcode shows inline (from a Run Script phase)
       --dashboard               upload report.json to the Stryker dashboard (STRYKER_DASHBOARD_API_KEY)
       --dashboard-project P, --dashboard-version V, --dashboard-module M, --dashboard-url U
       --files GLOB,...          only these source files (project-relative globs)
@@ -68,7 +69,7 @@ public enum CLI {
         var flags: Set<String> = []
         let valued: Set<String> = ["--scheme", "--project", "--workspace", "--destination", "--workers", "--operators", "--since", "--files", "--exclude",
                                    "--ignore-calls", "--output", "--dashboard-project", "--dashboard-version", "--dashboard-module", "--dashboard-url", "--timeout-factor", "--timeout-constant", "--fail-below", "--threshold-high", "--threshold-low"]
-        let boolean: Set<String> = ["--full", "--count-untested", "--no-confirm", "--baseline-only", "--verbose", "--review", "--dashboard"]
+        let boolean: Set<String> = ["--full", "--count-untested", "--no-confirm", "--baseline-only", "--verbose", "--review", "--dashboard", "--xcode-warnings"]
         var i = 0
         while i < args.count {
             var arg = args[i]
@@ -113,6 +114,7 @@ public enum CLI {
             if config.since == nil { FileHandle.standardError.write(Data("mutate-ios: --since auto: not a pull request build of a CI this version knows; mutating everything\n".utf8)) }
         }
         config.review = flags.contains("--review")
+        config.xcodeWarnings = flags.contains("--xcode-warnings")
         config.dashboard = flags.contains("--dashboard")
         config.dashboardProject = options["--dashboard-project"]
         config.dashboardVersion = options["--dashboard-version"]

@@ -99,6 +99,7 @@ extension Reports {
     /// The pull-request review and the dashboard upload, when asked for. Neither ever fails the run.
     static func publish(_ run: MutationRun, config: RunConfig, reportDir: String, console: Console, http: JsonHttp = URLSessionHttp(),
                         env: [String: String] = ProcessInfo.processInfo.environment) {
+        if config.xcodeWarnings { xcodeWarnings(ReportModel(run: run), root: config.root).forEach(console.print) }
         guard config.review || config.dashboard else { return }
         let model = ReportModel(run: run)
         console.print("")
@@ -119,5 +120,20 @@ extension Reports {
         let resolvedTop = URL(fileURLWithPath: top.output.trimmingCharacters(in: .whitespacesAndNewlines)).resolvingSymlinksInPath().path
         let resolvedRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
         return resolvedRoot == resolvedTop ? "" : resolvedRoot.relative(to: resolvedTop)
+    }
+}
+
+extension Reports {
+    /// Survivors and uncovered mutants as compiler-style lines. Printed by a Run Script build phase, Xcode
+    /// shows them in the issue navigator and inline in the editor, like a build warning.
+    static func xcodeWarnings(_ model: ReportModel, root: String) -> [String] {
+        model.files.flatMap { file in
+            file.mutants.filter { $0.status == .survived || $0.status == .noCoverage }.map { r in
+                let what = r.status == .survived
+                    ? "surviving mutant: \(r.mutant.reportDescription.replacingOccurrences(of: "`", with: "'"))" + (Hints.of(r).map { ". \($0.replacingOccurrences(of: "`", with: "'"))" } ?? "")
+                    : "no test reaches this mutant: \(r.mutant.reportDescription.replacingOccurrences(of: "`", with: "'"))"
+                return "\(root)/\(file.path):\(r.mutant.line):\(r.mutant.column): warning: mutate-ios: \(what)"
+            }
+        }
     }
 }

@@ -6,6 +6,22 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		E9D0BAF89A4E92116B561C1D /* MutationTesting */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = 7891F4A70FC2613221D972BC /* Build configuration list for PBXAggregateTarget "MutationTesting" */;
+			buildPhases = (
+				7B2E282F770CC526CAAFA47A /* mutate-ios */,
+			);
+			dependencies = (
+			);
+			name = MutationTesting;
+			packageProductDependencies = (
+			);
+			productName = MutationTesting;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
 		2288924240BE990D6AC9E32B /* TipCalculatorModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */; };
 		36E5B79127DF5A11D5409A67 /* SplitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197ECC17C880595267894EE9 /* SplitTests.swift */; };
@@ -133,6 +149,9 @@
 					BA3E2864F0E203BE113E5675 = {
 						ProvisioningStyle = Automatic;
 					};
+					E9D0BAF89A4E92116B561C1D = {
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 52A4B3DCDFAA94DB0A475244 /* Build configuration list for PBXProject "TipJar" */;
@@ -149,11 +168,34 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				E9D0BAF89A4E92116B561C1D /* MutationTesting */,
 				54F267100CFA2EA8188C094D /* TipJar */,
 				BA3E2864F0E203BE113E5675 /* TipJarTests */,
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7B2E282F770CC526CAAFA47A /* mutate-ios */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "mutate-ios";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/ci_scripts/mutation-testing-phase.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		21863D2A4577C51AD1573306 /* Sources */ = {
@@ -263,6 +305,12 @@
 			};
 			name = Debug;
 		};
+		48F9F5E385B2BB6728F311E0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
 		53E3C46683CCB4A7F1E2AB5D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -280,6 +328,12 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		5EF6A279E22D9CA5A500A9C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
 		};
 		716DED128F25C4047AEC2D2C /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -398,6 +452,15 @@
 			buildConfigurations = (
 				716DED128F25C4047AEC2D2C /* Debug */,
 				53E3C46683CCB4A7F1E2AB5D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7891F4A70FC2613221D972BC /* Build configuration list for PBXAggregateTarget "MutationTesting" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5EF6A279E22D9CA5A500A9C2 /* Debug */,
+				48F9F5E385B2BB6728F311E0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

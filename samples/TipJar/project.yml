@@ -31,6 +31,12 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+aggregateTargets:
+  MutationTesting:
+    buildScripts:
+      - name: mutate-ios
+        script: "\"$SRCROOT/ci_scripts/mutation-testing-phase.sh\""
+        basedOnDependencyAnalysis: false
 schemes:
   TipJar:
     build:
@@ -39,3 +45,7 @@ schemes:
         TipJarTests: [test]
     test:
       targets: [TipJarTests]
+  MutationTesting:
+    build:
+      targets:
+        MutationTesting: all

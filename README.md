@@ -104,6 +104,23 @@ mutation-testing-elements), `summary.md` (also appended to `$GITHUB_STEP_SUMMARY
 | `RETURN_VALUES` | `return x` → `nil`, `0`, `""`, `[]`, `[:]` or `!x`, from the declared type |
 | `VOID_CALLS` | a call statement is removed |
 
+## Objective-C
+
+`.m` and `.c` files are mutated next to the Swift ones, the lightweight way: a tokenizer and a small
+expression parser instead of a compiler front end. Conditions of `if`, `while` and `for` and `return`
+expressions get the relational, logical, `+`/`-`/`/`/`%`, `!` and `YES`/`NO` operators; returns get a
+default of the declared type (`!x`, `0`, `nil`); message sends and function calls standing alone as
+statements can be removed. `*` is never touched (without types it cannot be told from a pointer),
+assignments are not mutated, and logging and assertion macros are left alone. The schemata and the
+compile-error loop are the Swift ones, in C; `#line` keeps compiler errors on your file's lines.
+
+## In Xcode
+
+`--xcode-warnings` prints survivors as `file:line: warning:` lines; from a Run Script phase of a
+"MutationTesting" target, Xcode shows them in the issue navigator and inline in the editor.
+[docs/xcode-integration.md](docs/xcode-integration.md) has the recipe; [docs/xcode-cloud.md](docs/xcode-cloud.md)
+the Xcode Cloud one.
+
 ## Less noise
 
 - Mutants that do not type-check (`Money / Int`) are found by the compiler, dropped and remembered; they
@@ -169,12 +186,15 @@ and version come from the CI (`github.com/org/repo`, the branch) unless `--dashb
 - [Architecture](docs/architecture.md): schemata, probes, workers, the build loop
 - [Pain points](docs/pain-points.md): what makes mutation testing hard on iOS and what this does about it
 - [Benchmark](benchmark/RESULTS.md): against Muter, measured
+- [Xcode integration](docs/xcode-integration.md), [Xcode Cloud](docs/xcode-cloud.md)
 
 ## Not yet
 
-Objective-C, parallel simulators for Xcode projects
-(one worker per test bundle today), an Xcode source-editor extension, Xcode Cloud recipe, pull-request
-comments and line annotations (`--review` in mutate-jvm).
+- Objective-C: conditions, returns and call statements are mutated (see below); assignments, `*`,
+  Objective-C++ (`.mm`) and Objective-C test files (the worker runs in a Swift test file of the target) are not.
+- An Xcode source-editor extension: [docs/xcode-integration.md](docs/xcode-integration.md) says why the
+  build-phase warnings are the integration instead.
+- A tagged release: the workflow and the formula are ready (`brew install --HEAD` works); nothing is tagged yet.
 
 ## License
 

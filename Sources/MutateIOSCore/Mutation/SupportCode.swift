@@ -61,6 +61,45 @@ enum SupportCode {
     """
     }
 
+    /// The C helpers prepended to a rewritten Objective-C or C file: the same shared block and the same
+    /// `pid:address` handshake as the Swift helpers, so both languages switch together.
+    static func cSchemata(suffix s: String) -> String {
+        """
+        \(marker) (generated in a temporary copy; never in your sources)
+        #include <stdint.h>
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <unistd.h>
+        static int64_t *__mutate_state_\(s);
+        __attribute__((unused)) static int64_t *__mutate_attach_\(s)(void) {
+            const char *raw = getenv("MUTATE_IOS_STATE");
+            int pid = 0; unsigned long address = 0;
+            if (raw && sscanf(raw, "%d:%lu", &pid, &address) == 2 && pid == getpid() && address) return (int64_t *)address;
+            const char *sites = getenv("MUTATE_IOS_SITES");
+            long probes = sites ? atol(sites) : 65536;
+            int64_t *state = calloc(1, 16 + (size_t)probes);
+            const char *active = getenv("MUTATE_IOS_ACTIVE");
+            state[0] = active ? atoll(active) : 0;
+            state[1] = probes;
+            char value[64];
+            snprintf(value, sizeof value, "%d:%lu", getpid(), (unsigned long)state);
+            setenv("MUTATE_IOS_STATE", value, 1);
+            return state;
+        }
+        __attribute__((unused)) static inline int __mutate_on_\(s)(long site, long id) {
+            if (!__mutate_state_\(s)) __mutate_state_\(s) = __mutate_attach_\(s)();
+            if (site < __mutate_state_\(s)[1]) ((unsigned char *)__mutate_state_\(s))[16 + site] = 1;
+            return __mutate_state_\(s)[0] == id;
+        }
+        __attribute__((unused)) static inline int __mutate_is_\(s)(long id) {
+            if (!__mutate_state_\(s)) __mutate_state_\(s) = __mutate_attach_\(s)();
+            return __mutate_state_\(s)[0] == id;
+        }
+        #line 1
+
+        """
+    }
+
     static let workerClassPrefix = "__MutateIOSWorker_"
 
     /// The worker: a test that, when `MUTATE_IOS_WORKER` names a directory, serves commands from it

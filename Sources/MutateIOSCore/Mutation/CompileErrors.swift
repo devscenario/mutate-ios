@@ -16,7 +16,7 @@ enum CompileErrors {
 
     static func parse(_ output: String) -> [Diagnostic] {
         var result: [Diagnostic] = []
-        let regex = try! NSRegularExpression(pattern: #"^(/[^:\n]+\.swift):(\d+):(\d+): error: (.*)$"#, options: .anchorsMatchLines)
+        let regex = try! NSRegularExpression(pattern: #"^(/[^:\n]+\.(?:swift|m|c)):(\d+):(\d+): error: (.*)$"#, options: .anchorsMatchLines)
         let ns = output as NSString
         for match in regex.matches(in: output, range: NSRange(location: 0, length: ns.length)) {
             let diagnostic = Diagnostic(
@@ -30,6 +30,7 @@ enum CompileErrors {
 
     /// The mutants responsible for [diagnostic] in the schemata [text], or nil when it is not in a variant.
     static func mutants(at diagnostic: Diagnostic, in text: String) -> Set<Int>? {
+        if Analyzer.isCFamily(diagnostic.file) { return cMutants(at: diagnostic, in: text) }
         let tree = OperatorTable.standardOperators.foldAll(Parser.parse(source: text)) { _ in }
         let converter = SourceLocationConverter(fileName: diagnostic.file, tree: tree)
         let position = converter.position(ofLine: diagnostic.line, column: max(1, diagnostic.column))
@@ -71,6 +72,30 @@ enum CompileErrors {
         }
         if ids.isEmpty { ids = collectIds(node) }
         return ids
+    }
+
+    /// C and Objective-C: the variant whose `( … )` branch holds the error (`#line 1` after the helpers keeps
+    /// the compiler's lines those of the rewritten source); else the first site on the error's line.
+    static func cMutants(at diagnostic: Diagnostic, in text: String) -> Set<Int>? {
+        let body = text.components(separatedBy: "#line 1\n").dropFirst().joined(separator: "#line 1\n")
+        let lines = body.components(separatedBy: "\n")
+        guard diagnostic.line >= 1, diagnostic.line <= lines.count else { return nil }
+        let offset = lines[0..<(diagnostic.line - 1)].reduce(0) { $0 + $1.utf8.count + 1 } + max(0, diagnostic.column - 1)
+        let tokens = CTokenizer.tokenize(body)
+        let pairs = CTokenizer.matches(tokens)
+        var best: (id: Int, size: Int)?
+        var firstOnLine: Int?
+        for (i, t) in tokens.enumerated() where t.kind == .identifier && (t.text.hasPrefix("__mutate_on_") || t.text.hasPrefix("__mutate_is_")) {
+            guard i + 1 < tokens.count, let close = pairs[i + 1], let id = Int(tokens[close - 1].text) else { continue }
+            let line = body.utf8.prefix(t.start).filter { $0 == 10 }.count + 1
+            if line == diagnostic.line, firstOnLine == nil { firstOnLine = id }
+            // `cond ? ( variant ) : …`
+            guard close + 2 < tokens.count, tokens[close + 1].text == "?", tokens[close + 2].text == "(", let end = pairs[close + 2] else { continue }
+            let range = tokens[close + 2].start...tokens[end].end
+            if range.contains(offset), best == nil || range.count < best!.size { best = (id, range.count) }
+        }
+        if let best { return [best.id] }
+        return firstOnLine.map { [$0] }
     }
 
     private static func mutantId(_ condition: ExprSyntax) -> Int? {

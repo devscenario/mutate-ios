@@ -41,8 +41,9 @@ enum ProjectFiles {
         ".build", ".git", ".mutate-ios", "DerivedData", "Pods", "Carthage", "build", "vendor", "node_modules", ".swiftpm", "fastlane",
     ]
 
-    /// Every `.swift` file below [root], skipping dependency and build directories and bundles.
-    static func swiftFiles(under root: String) -> [String] {
+    /// Every `.swift` file below [root] (and `.m` and `.c` with [includeObjC]), skipping dependency and build
+    /// directories and bundles.
+    static func swiftFiles(under root: String, includeObjC: Bool = false) -> [String] {
         var result: [String] = []
         guard let enumerator = FileManager.default.enumerator(atPath: root) else { return [] }
         while let path = enumerator.nextObject() as? String {
@@ -52,6 +53,7 @@ enum ProjectFiles {
                 continue
             }
             if path.hasSuffix(".swift"), name != "Package.swift" { result.append(path) }
+            if includeObjC, path.hasSuffix(".m") || path.hasSuffix(".c") { result.append(path) }
         }
         return result.sorted()
     }
@@ -76,7 +78,7 @@ enum ProjectFiles {
     }
 
     static func isTestSource(_ source: String) -> Bool {
-        source.contains("import XCTest") || source.range(of: #"(?m)^\s*import Testing\b"#, options: .regularExpression) != nil
+        source.contains("import XCTest") || source.contains("<XCTest/") || source.range(of: #"(?m)^\s*import Testing\b"#, options: .regularExpression) != nil
     }
 }
 
@@ -86,7 +88,7 @@ struct SwiftPackageDriver: ProjectDriver {
     var name: String { (root as NSString).lastPathComponent }
 
     func sourceFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { path in
+        ProjectFiles.swiftFiles(under: root, includeObjC: true).filter { path in
             !path.hasPrefix("Tests/") && !ProjectFiles.isTestSource(ProjectFiles.read(root, path)) && !path.hasPrefix("Plugins/")
         }
     }

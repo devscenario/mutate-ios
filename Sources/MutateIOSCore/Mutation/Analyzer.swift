@@ -18,6 +18,9 @@ public struct FileAnalysis: Sendable {
 }
 
 public enum Analyzer {
+    /// Objective-C and C sources go through [CMutator]; everything else is Swift.
+    static func isCFamily(_ path: String) -> Bool { path.hasSuffix(".m") || path.hasSuffix(".c") }
+
     public struct Options: Sendable {
         public var operators: Set<MutationOperator> = Set(MutationOperator.allCases)
         public var ignoredCalls: Set<String> = []
@@ -32,6 +35,14 @@ public enum Analyzer {
         let ids = IdAllocator()
         ids.nextMutant = firstMutant
         ids.nextSite = firstSite
+        if isCFamily(path) {
+            var settings = SchemataRewriter.Settings(operators: options.operators, ignoredCalls: options.ignoredCalls, excluded: excluded, lines: lines)
+            settings.suffix = contentHash(path)
+            let mutator = CMutator(path: path, source: source, settings: settings, ids: ids)
+            let schemata = mutator.rewrite()
+            return (FileAnalysis(path: path, sourceHash: contentHash(source), mutants: mutator.mutants, schemata: schemata,
+                                 firstMutant: firstMutant, firstSite: firstSite, excluded: excluded), ids.nextMutant, ids.nextSite)
+        }
         let parsed = Parser.parse(source: source)
         var table = OperatorTable.standardOperators
         try? table.addSourceFile(parsed)

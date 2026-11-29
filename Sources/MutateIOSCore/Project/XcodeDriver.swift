@@ -45,7 +45,7 @@ final class XcodeDriver: ProjectDriver {
     }
 
     func sourceFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { !ProjectFiles.isTestSource(ProjectFiles.read(root, $0)) }
+        ProjectFiles.swiftFiles(under: root, includeObjC: true).filter { !ProjectFiles.isTestSource(ProjectFiles.read(root, $0)) }
     }
 
     func testFiles() throws -> [String] {
