@@ -11,6 +11,11 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -36,7 +41,10 @@ jobs:
       - name: Unit tests
         run: swift test
       - name: Sample package, end to end
-        run: .build/release/mutate-ios samples/ShopKit --fail-below 50
+        # On a pull request the run comments on it and annotates the survivors' lines (--review).
+        run: .build/release/mutate-ios samples/ShopKit --fail-below 50 ${{ github.event_name == 'pull_request' && '--review' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Sample app on a simulator
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.app }}
         run: .build/release/mutate-ios --project samples/TipJar/TipJar.xcodeproj --scheme TipJar
