@@ -14,7 +14,8 @@ final class RewriterTests: XCTestCase {
         let a = analyze("func f(_ a: Int) -> Bool { a < 3 }")
         XCTAssertEqual(ops(a), ["CONDITIONALS_BOUNDARY a < 3 → a <= 3", "NEGATE_CONDITIONALS a < 3 → a >= 3"])
         XCTAssertEqual(Set(a.mutants.map(\.site)), [0], "both variants share one probe")
-        XCTAssertTrue(a.schemata!.contains("(__mutate_on(0, 1) ? (a <= 3) : __mutate_is(2) ? (a >= 3) : (a < 3))"))
+        let f = contentHash("F.swift")
+        XCTAssertTrue(a.schemata!.contains("(__mutate_on_\(f)(0, 1) ? (a <= 3) : __mutate_is_\(f)(2) ? (a >= 3) : (a < 3))"))
     }
 
     func testMathSkipsStringConcatenation() {
@@ -51,7 +52,7 @@ final class RewriterTests: XCTestCase {
         """
         let a = analyze(source, operators: [.voidCalls])
         XCTAssertEqual(ops(a), ["VOID_CALLS save() → ", "VOID_CALLS items.append(2) → "])
-        XCTAssertTrue(a.schemata!.contains("if !__mutate_on(0, 1) { save() }"))
+        XCTAssertTrue(a.schemata!.contains("if !__mutate_on_\(contentHash("F.swift"))(0, 1) { save() }"))
     }
 
     func testNoMutantsInsideIgnoredCallArguments() {
@@ -87,12 +88,11 @@ final class RewriterTests: XCTestCase {
         XCTAssertEqual(ops(a), ["CONDITIONALS_BOUNDARY count > 1 → count >= 1", "NEGATE_CONDITIONALS count > 1 → count <= 1"])
     }
 
-    func testIfConfigConditionsDefaultArgumentsAndInlinableAreLeftAlone() {
+    func testIfConfigConditionsAndDefaultArgumentsAreLeftAlone() {
         let source = """
         #if DEBUG && os(iOS)
         func f(limit: Int = 2 * 3) -> Int { limit + 1 }
         #endif
-        @inlinable public func g(_ a: Int) -> Int { a + 1 }
         """
         let a = analyze(source, operators: [.math, .logicalOperators])
         XCTAssertEqual(ops(a), ["MATH limit + 1 → limit - 1"])
@@ -143,6 +143,7 @@ final class RewriterTests: XCTestCase {
             }
             func log() {}
             func label() -> String? { return balance < 0 ? "overdrawn" : nil }
+            @inlinable public static func half(_ x: Int) -> Int { x / 2 }
         }
         """
         let a = analyze(source)

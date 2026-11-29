@@ -78,7 +78,7 @@ enum CompileErrors {
         if let prefix = expr.as(PrefixOperatorExprSyntax.self) { expr = prefix.expression }
         guard let call = expr.as(FunctionCallExprSyntax.self),
               let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-              name == "__mutate_on" || name == "__mutate_is",
+              name.hasPrefix("__mutate_on_") || name.hasPrefix("__mutate_is_"),
               let last = call.arguments.last?.expression.as(IntegerLiteralExprSyntax.self) else { return nil }
         return Int(last.literal.text)
     }

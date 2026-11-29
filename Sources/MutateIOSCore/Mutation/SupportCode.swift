@@ -1,7 +1,7 @@
 import Foundation
 
-/// Code appended to the copies the tool builds. Everything is `fileprivate`, so each file carries its
-/// own copy and nothing has to be added to an Xcode target or a package manifest.
+/// Code appended to the copies the tool builds. Each file carries its own helpers, so nothing has to be
+/// added to an Xcode target or a package manifest.
 ///
 /// All copies in a process share one block of memory, found through `MUTATE_IOS_STATE` (`pid:address`;
 /// the first file to run publishes it): `[active mutant: Int64][probe count: Int64][one byte per probe]`.
@@ -9,38 +9,39 @@ import Foundation
 enum SupportCode {
     static let marker = "// mutate-ios: schemata support"
 
-    /// The `#if compiler` split keeps `nonisolated` (needed under default main-actor isolation) away
-    /// from compilers that reject it on global functions.
-    static let schemata = """
+    /// The helpers of one rewritten file. Their names carry [suffix] (unique per file) and they are
+    /// `@usableFromInline internal`, so `@inlinable` code may call them and files never clash. The
+    /// `#if compiler` split keeps `nonisolated` (needed under default main-actor isolation) away from
+    /// compilers that reject it on global functions.
+    static func schemata(suffix s: String) -> String {
+        func helpers(_ iso: String) -> String {
+            """
+            @usableFromInline @inline(__always) \(iso)internal func __mutate_on_\(s)(_ site: Int, _ id: Int) -> Bool {
+                let state = __mutate_state_\(s)
+                if Int64(site) < state[1] { (UnsafeMutableRawPointer(state) + 16 + site).storeBytes(of: 1, as: UInt8.self) }
+                return state.pointee == Int64(id)
+            }
+            @usableFromInline @inline(__always) \(iso)internal func __mutate_is_\(s)(_ id: Int) -> Bool { __mutate_state_\(s).pointee == Int64(id) }
+            \(attach(prefix: iso, name: "__mutate_attach_\(s)", access: "internal"))
+            """
+        }
+        return """
 
-    \(marker) (generated in a temporary copy; never in your sources)
-    import Darwin
-    nonisolated(unsafe) fileprivate let __mutate_state: UnsafeMutablePointer<Int64> = __mutate_attach()
-    #if compiler(>=6.2)
-    @inline(__always) nonisolated fileprivate func __mutate_on(_ site: Int, _ id: Int) -> Bool {
-        let state = __mutate_state
-        if Int64(site) < state[1] { (UnsafeMutableRawPointer(state) + 16 + site).storeBytes(of: 1, as: UInt8.self) }
-        return state.pointee == Int64(id)
+        \(marker) (generated in a temporary copy; never in your sources)
+        import Darwin
+        @usableFromInline nonisolated(unsafe) internal let __mutate_state_\(s): UnsafeMutablePointer<Int64> = __mutate_attach_\(s)()
+        #if compiler(>=6.2)
+        \(helpers("nonisolated "))
+        #else
+        \(helpers(""))
+        #endif
+        """
     }
-    @inline(__always) nonisolated fileprivate func __mutate_is(_ id: Int) -> Bool { __mutate_state.pointee == Int64(id) }
-    nonisolated fileprivate func __mutate_attach() -> UnsafeMutablePointer<Int64> { __mutate_attach_shared() }
-    \(attach(prefix: "nonisolated "))
-    #else
-    @inline(__always) fileprivate func __mutate_on(_ site: Int, _ id: Int) -> Bool {
-        let state = __mutate_state
-        if Int64(site) < state[1] { (UnsafeMutableRawPointer(state) + 16 + site).storeBytes(of: 1, as: UInt8.self) }
-        return state.pointee == Int64(id)
-    }
-    @inline(__always) fileprivate func __mutate_is(_ id: Int) -> Bool { __mutate_state.pointee == Int64(id) }
-    fileprivate func __mutate_attach() -> UnsafeMutablePointer<Int64> { __mutate_attach_shared() }
-    \(attach(prefix: ""))
-    #endif
-    """
 
     /// Finds or creates the shared block. Shared by the schemata and the worker code.
-    static func attach(prefix: String) -> String {
+    static func attach(prefix: String, name: String = "__mutate_attach_shared", access: String = "fileprivate") -> String {
         """
-    \(prefix)fileprivate func __mutate_attach_shared() -> UnsafeMutablePointer<Int64> {
+    \(prefix)\(access) func \(name)() -> UnsafeMutablePointer<Int64> {
         func lookup() -> UnsafeMutablePointer<Int64>? {
             guard let raw = getenv("MUTATE_IOS_STATE") else { return nil }
             let parts = String(cString: raw).split(separator: ":")

@@ -11,9 +11,9 @@ final class IdAllocator {
 /// Rewrites one (operator-folded) source file into its schemata form: every mutation site becomes a
 /// ternary chain that records its probe and picks the variant of the active mutant,
 ///
-///     (__mutate_on(site, 17) ? (a <= b) : __mutate_is(18) ? (a >= b) : (a < b))
+///     (__mutate_on_F(site, 17) ? (a <= b) : __mutate_is_F(18) ? (a >= b) : (a < b))
 ///
-/// and every removable call statement becomes `if !__mutate_on(site, 19) { call() }`. Only one branch
+/// and every removable call statement becomes `if !__mutate_on_F(site, 19) { call() }` (`F` is unique per file). Only one branch
 /// ever runs, so operands are evaluated once whichever mutant is active.
 final class SchemataRewriter: SyntaxRewriter {
     struct Settings {
@@ -25,6 +25,8 @@ final class SchemataRewriter: SyntaxRewriter {
         var lines: Set<Int>?
         /// Rewritten operands larger than this are not duplicated again (exponential growth guard).
         var maxOperandLength = 6000
+        /// Unique per file: the helpers' name suffix.
+        var suffix = "0"
     }
 
     private let file: String
@@ -213,7 +215,7 @@ final class SchemataRewriter: SyntaxRewriter {
             let text = display(expr)
             let candidate = Candidate(op: .voidCalls, original: text, replacement: "", description: "removed call to \(name)", code: "")
             guard let (siteId, emitted) = allocate(node: Syntax(expr), candidates: [candidate]), let id = emitted.first else { continue }
-            let code = "if !__mutate_on(\(siteId), \(id)) { \(newItem.trimmedDescription) }"
+            let code = "if !__mutate_on_\(settings.suffix)(\(siteId), \(id)) { \(newItem.trimmedDescription) }"
             var parser = Parser(code)
             let stmt = ExprSyntax.parse(from: &parser)
             items[index] = items[index].with(\.item, .expr(stmt.with(\.leadingTrivia, newItem.leadingTrivia).with(\.trailingTrivia, newItem.trailingTrivia)))
@@ -262,7 +264,7 @@ final class SchemataRewriter: SyntaxRewriter {
         let codes = Dictionary(uniqueKeysWithValues: zip(mutants.suffix(enabled.count).map(\.id), enabled.map(\.code)))
         var text = ""
         for (index, id) in ids.enumerated() {
-            let condition = index == 0 ? "__mutate_on(\(siteId), \(id))" : "__mutate_is(\(id))"
+            let condition = index == 0 ? "__mutate_on_\(settings.suffix)(\(siteId), \(id))" : "__mutate_is_\(settings.suffix)(\(id))"
             text += "\(condition) ? (\(codes[id]!)) : "
         }
         text = "(\(text)(\(original)))"
@@ -286,11 +288,8 @@ final class SchemataRewriter: SyntaxRewriter {
     }
 
     private func isSkippedDecl(_ attributes: AttributeListSyntax) -> Bool {
-        // Inlinable bodies cannot reference the file-private schemata switch; previews are not behaviour.
-        attributes.contains { attr in
-            let text = attr.trimmedDescription
-            return ["@Preview", "@inlinable", "@_transparent", "@_alwaysEmitIntoClient", "@usableFromInline"].contains { text.hasPrefix($0) }
-        }
+        // Previews are not behaviour.
+        attributes.contains { $0.trimmedDescription.hasPrefix("@Preview") }
     }
 
     private func hasBuilderAttribute(_ attributes: AttributeListSyntax) -> Bool {

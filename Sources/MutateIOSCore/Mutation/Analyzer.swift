@@ -36,10 +36,11 @@ public enum Analyzer {
         var table = OperatorTable.standardOperators
         try? table.addSourceFile(parsed)
         let folded = table.foldAll(parsed) { _ in }
-        let settings = SchemataRewriter.Settings(operators: options.operators, ignoredCalls: options.ignoredCalls, excluded: excluded, lines: lines)
+        var settings = SchemataRewriter.Settings(operators: options.operators, ignoredCalls: options.ignoredCalls, excluded: excluded, lines: lines)
+        settings.suffix = contentHash(path)
         let rewriter = SchemataRewriter(file: path, tree: folded, directives: SourceDirectives(source: source), settings: settings, ids: ids)
         let rewritten = rewriter.rewrite(folded)
-        let schemata = rewriter.emitted.isEmpty ? nil : rewritten.description + "\n" + SupportCode.schemata + "\n"
+        let schemata = rewriter.emitted.isEmpty ? nil : rewritten.description + "\n" + SupportCode.schemata(suffix: settings.suffix) + "\n"
         let analysis = FileAnalysis(path: path, sourceHash: contentHash(source), mutants: rewriter.mutants, schemata: schemata,
                                     firstMutant: firstMutant, firstSite: firstSite, excluded: excluded)
         return (analysis, ids.nextMutant, ids.nextSite)
