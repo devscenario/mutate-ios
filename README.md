@@ -41,7 +41,7 @@ apple/swift-algorithms (863 mutants, 224 tests) in 1 min 41 s cold, where Muter 
 
 ```bash
 brew tap devscenario/mutate-ios https://github.com/devscenario/mutate-ios
-brew install --HEAD mutate-ios     # from main; `brew install mutate-ios` once a release is tagged
+brew install mutate-ios            # the latest release; --HEAD builds main from source
 ```
 
 or from source:
@@ -194,7 +194,6 @@ and version come from the CI (`github.com/org/repo`, the branch) unless `--dashb
   Objective-C++ (`.mm`) and Objective-C test files (the worker runs in a Swift test file of the target) are not.
 - An Xcode source-editor extension: [docs/xcode-integration.md](docs/xcode-integration.md) says why the
   build-phase warnings are the integration instead.
-- A tagged release: the workflow and the formula are ready (`brew install --HEAD` works); nothing is tagged yet.
 
 ## License
 
