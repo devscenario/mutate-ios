@@ -7,9 +7,9 @@ class MutateIos < Formula
   desc "Fast mutation testing for Swift packages and iOS apps"
   homepage "https://github.com/devscenario/mutate-ios"
   license "Apache-2.0"
-  # url "set by the release workflow"
-  # sha256 "set by the release workflow"
-  # version "set by the release workflow"
+  url "https://github.com/devscenario/mutate-ios/releases/download/v0.1.0/mutate-ios-v0.1.0-macos.tar.gz"
+  sha256 "5b63acb9a145bda771bc2236129bdc62b0026f17b75d8c14819930c0edde4cb3"
+  version "0.1.0"
   head "https://github.com/devscenario/mutate-ios.git", branch: "main"
 
   depends_on :macos
