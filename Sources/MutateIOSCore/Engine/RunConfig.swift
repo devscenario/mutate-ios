@@ -1,0 +1,51 @@
+import Foundation
+
+public struct RunConfig: Sendable {
+    /// The package directory, or the directory of the Xcode project/workspace.
+    public var root: String
+    /// `.xcodeproj` / `.xcworkspace`; nil for a Swift package.
+    public var container: String?
+    public var scheme: String?
+    public var destination: String?
+    public var workers = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount / 2))
+    public var operators: Set<MutationOperator> = Set(MutationOperator.allCases)
+    public var ignoredCalls: Set<String> = []
+    public var since: String?
+    public var full = false
+    /// Globs on project-relative paths; empty means every source file.
+    public var include: [String] = []
+    public var exclude: [String] = []
+    public var output: String?
+    public var timeoutFactor = 1.5
+    public var timeoutConstantMs = 5000
+    public var countUntested = false
+    public var confirmKills = true
+    public var failBelow: Double?
+    public var thresholdHigh = 80
+    public var thresholdLow = 60
+    public var baselineOnly = false
+    public var verbose = false
+    public var maxBuildRounds = 12
+
+    public init(root: String) { self.root = root }
+
+    var isXcode: Bool { container != nil }
+}
+
+enum Glob {
+    /// `*` within a path segment, `**` across segments, `?` one character.
+    static func matches(_ pattern: String, _ path: String) -> Bool {
+        var regex = "^"
+        let chars = Array(pattern)
+        var i = 0
+        while i < chars.count {
+            let c = chars[i]
+            if c == "*" {
+                if i + 1 < chars.count, chars[i + 1] == "*" { regex += ".*"; i += 1 } else { regex += "[^/]*" }
+            } else if c == "?" { regex += "[^/]" } else { regex += NSRegularExpression.escapedPattern(for: String(c)) }
+            i += 1
+        }
+        regex += "$"
+        return path.range(of: regex, options: .regularExpression) != nil || (!pattern.contains("/") && (path as NSString).lastPathComponent.range(of: regex, options: .regularExpression) != nil)
+    }
+}

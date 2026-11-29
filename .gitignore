@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+.mutate-ios/
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+benchmark/work/

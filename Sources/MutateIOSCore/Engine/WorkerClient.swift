@@ -1,0 +1,133 @@
+import Foundation
+
+/// One test result as the worker reports it.
+struct WorkerTestResult {
+    var id: String
+    var status: TestStatus
+    var ms: Double
+    var message: String?
+    var hits: [Int]
+}
+
+/// The controller's end of one worker: a test process that serves commands from a directory. Commands
+/// are `in-<n>.json`, answers `out-<n>.json`, each written to a temporary name and renamed, so neither side
+/// ever reads half a file. Files work the same for a host process and a simulator.
+final class WorkerClient {
+    enum Outcome {
+        case results([WorkerTestResult])
+        /// No answer within the budget; the process was killed.
+        case timedOut
+        /// The process died; [test] is the one it was running, when known.
+        case crashed(test: String?)
+    }
+
+    let bundle: TestBundle
+    let dir: String
+    private let process: Process
+    private let driver: ProjectDriver
+    private var seq = 0
+    private(set) var pid: Int32 = 0
+    private(set) var tests: [String] = []
+    /// Test classes this process has run, to know when a class pays its first-run cost.
+    var warmClasses: Set<String> = []
+
+    init(driver: ProjectDriver, workspace: Workspace, bundle: TestBundle, index: Int, environment: [String: String]) throws {
+        self.driver = driver
+        self.bundle = bundle
+        let safeName = bundle.name.replacingOccurrences(of: "/", with: "_").suffix(40)
+        dir = workspace.stateDir + "/workers/\(safeName)-\(index)-\(UUID().uuidString.prefix(8))"
+        try? FileManager.default.removeItem(atPath: dir)
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        var env = environment
+        env["MUTATE_IOS_WORKER"] = dir
+        process = try driver.workerProcess(workspace: workspace, bundle: bundle, environment: env)
+        let log = FileManager.default.createFile(atPath: dir + "/process.log", contents: nil) ? FileHandle(forWritingAtPath: dir + "/process.log") : nil
+        process.standardOutput = log ?? FileHandle.nullDevice
+        process.standardError = log ?? FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        try process.run()
+    }
+
+    /// Waits for the worker to list its tests.
+    func waitReady(timeoutMs: Int) -> Bool {
+        let deadline = nowMs() + timeoutMs
+        while nowMs() < deadline {
+            if let data = FileManager.default.contents(atPath: dir + "/ready.json"),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                pid = Int32(json["pid"] as? Int ?? 0)
+                tests = json["tests"] as? [String] ?? []
+                return true
+            }
+            if !process.isRunning { return false }
+            usleep(2000)
+        }
+        return false
+    }
+
+    var isAlive: Bool { process.isRunning }
+
+    var logTail: String {
+        let text = (try? String(contentsOfFile: dir + "/process.log", encoding: .utf8)) ?? ""
+        return String(text.suffix(2000))
+    }
+
+    func run(tests: [String], active: Int, probes: Bool, stopAtFailure: Bool, timeoutMs: Int) -> Outcome {
+        let command: [String: Any] = ["cmd": "run", "tests": tests, "active": active, "probes": probes, "stopAtFailure": stopAtFailure]
+        guard let answer = send(command, timeoutMs: timeoutMs) else {
+            if isAlive { kill(); return .timedOut }
+            return .crashed(test: lastTest(of: tests))
+        }
+        let results = (answer["results"] as? [[String: Any]] ?? []).map { r in
+            WorkerTestResult(id: r["id"] as? String ?? "", status: TestStatus(rawValue: r["status"] as? String ?? "") ?? .failed,
+                             ms: r["ms"] as? Double ?? 0, message: r["message"] as? String, hits: r["hits"] as? [Int] ?? [])
+        }
+        for test in tests { if let cls = test.split(separator: "/").first { warmClasses.insert(String(cls)) } }
+        return .results(results)
+    }
+
+    /// The test a dead process was running, from the marker the worker writes before each test.
+    private func lastTest(of tests: [String]) -> String? {
+        let current = (try? String(contentsOfFile: dir + "/current", encoding: .utf8)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return current.flatMap { tests.contains($0) ? $0 : nil } ?? (tests.count == 1 ? tests[0] : nil)
+    }
+
+    private func send(_ command: [String: Any], timeoutMs: Int) -> [String: Any]? {
+        let n = seq
+        seq += 1
+        guard let data = try? JSONSerialization.data(withJSONObject: command) else { return nil }
+        let tmp = dir + "/.in-\(n).json"
+        FileManager.default.createFile(atPath: tmp, contents: data)
+        rename(tmp, dir + "/in-\(n).json")
+        let out = dir + "/out-\(n).json"
+        let deadline = nowMs() + timeoutMs
+        var spins = 0
+        while nowMs() < deadline {
+            if let data = FileManager.default.contents(atPath: out) {
+                try? FileManager.default.removeItem(atPath: out)
+                return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            }
+            if !process.isRunning { return nil }
+            spins += 1
+            usleep(spins < 200 ? 100 : 1000)
+        }
+        return nil
+    }
+
+    func stop() {
+        guard process.isRunning else { return }
+        _ = send(["cmd": "exit"], timeoutMs: 3000)
+        let deadline = nowMs() + 5000
+        while process.isRunning && nowMs() < deadline { usleep(10_000) }
+        if process.isRunning { kill() }
+        try? FileManager.default.removeItem(atPath: dir)
+    }
+
+    func kill() {
+        if pid > 0 { Darwin.kill(pid, SIGKILL) }
+        if process.isRunning { process.terminate() }
+        let deadline = nowMs() + 10_000
+        while process.isRunning && nowMs() < deadline { usleep(10_000) }
+        if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
+        driver.cleanUpAfterKill(bundle: bundle)
+    }
+}

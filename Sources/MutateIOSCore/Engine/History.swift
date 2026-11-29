@@ -1,0 +1,72 @@
+import Foundation
+
+/// `.mutate-ios/history.json`: per mutant key, the last verdict with the hash of its file and of every
+/// test class that covered it. A result is reused when the file is unchanged and the classes that cover
+/// it now are unchanged and covered it before. Changes in a dependency are not tracked; `--full` reruns.
+struct History: Codable {
+    struct Entry: Codable {
+        var status: MutantStatus
+        var killedBy: [String]
+        var coveredBy: [String]
+        var fileHash: String
+        var testHashes: [String: String]
+        var message: String?
+    }
+
+    var version = 1
+    var entries: [String: Entry] = [:]
+    /// `file hash|mutant key` → compiler message, so a rerun leaves them out before the first build.
+    var compileErrors: [String: String]? = [:]
+
+    static func load(_ path: String) -> History {
+        guard let data = FileManager.default.contents(atPath: path),
+              let history = try? JSONDecoder().decode(History.self, from: data), history.version == 1 else { return History() }
+        return history
+    }
+
+    func save(_ path: String) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(self).write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    /// The previous result for [mutant] when it still holds.
+    func reusable(_ mutant: Mutant, fileHash: String, covering: [String], classHashes: [String: String]) -> Entry? {
+        guard let entry = entries[mutant.key], entry.fileHash == fileHash, entry.status != .runError else { return nil }
+        let classes = Set(covering.map { String($0.split(separator: "/").first ?? "") })
+        for cls in classes {
+            guard let previous = entry.testHashes[cls], previous == classHashes[cls] else { return nil }
+        }
+        if entry.status == .killed, entry.killedBy.isEmpty { return nil }
+        return entry
+    }
+
+    /// Keeps entries of files not analysed this run, replaces those of analysed files.
+    mutating func update(with results: [MutantResult], analysedFiles: Set<String>, fileHashes: [String: String], classHashes: [String: String]) {
+        entries = entries.filter { key, _ in !analysedFiles.contains(String(key.split(separator: "|").first ?? "")) }
+        for result in results where result.status != .ignored && result.status != .runError {
+            let classes = Set(result.coveredBy.map { String($0.split(separator: "/").first ?? "") })
+            entries[result.mutant.key] = Entry(
+                status: result.status, killedBy: result.killedBy, coveredBy: result.coveredBy,
+                fileHash: fileHashes[result.mutant.file] ?? "", testHashes: classHashes.filter { classes.contains($0.key) }, message: result.message
+            )
+        }
+    }
+}
+
+enum TestClasses {
+    /// Test class name → hash of the file that declares it.
+    static func hashes(root: String, testFiles: [String]) -> [String: String] {
+        var result: [String: String] = [:]
+        let regex = try! NSRegularExpression(pattern: #"class\s+(\w+)\s*:"#)
+        for path in testFiles {
+            let source = ProjectFiles.read(root, path)
+            let hash = contentHash(source)
+            let ns = source as NSString
+            for match in regex.matches(in: source, range: NSRange(location: 0, length: ns.length)) {
+                result[ns.substring(with: match.range(at: 1))] = hash
+            }
+        }
+        return result
+    }
+}

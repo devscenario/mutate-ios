@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutation report</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #6b7280; --line: #e5e7eb; --accent: #2563eb;
+  --killed: #16a34a; --survived: #dc2626; --timeout: #2563eb; --nocov: #d97706; --error: #9333ea; --ignored: #9ca3af;
+  --killed-bg: rgba(22,163,74,.12); --survived-bg: rgba(220,38,38,.12); --timeout-bg: rgba(37,99,235,.12);
+  --nocov-bg: rgba(217,119,6,.14); --error-bg: rgba(147,51,234,.12); --hover: rgba(37,99,235,.06); --code: #f1f3f5;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --panel: #161a22; --text: #e6e8ec; --muted: #9aa3b2; --line: #262c37; --accent: #60a5fa;
+  --killed: #4ade80; --survived: #f87171; --timeout: #60a5fa; --nocov: #fbbf24; --error: #c084fc; --ignored: #6b7280;
+  --killed-bg: rgba(74,222,128,.14); --survived-bg: rgba(248,113,113,.16); --timeout-bg: rgba(96,165,250,.16);
+  --nocov-bg: rgba(251,191,36,.16); --error-bg: rgba(192,132,252,.16); --hover: rgba(96,165,250,.08); --code: #11141a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 var(--sans); background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+a { color: var(--accent); text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: var(--hover); }
+button.active { border-color: var(--accent); color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+header { padding: 18px 24px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: flex-start; gap: 28px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.brand .project { color: var(--muted); font-size: 14px; }
+.scorebox { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.score { font-size: 38px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.score.high { color: var(--killed); } .score.mid { color: var(--nocov); } .score.low { color: var(--survived); }
+.bar { height: 10px; width: 220px; border-radius: 6px; overflow: hidden; display: flex; background: var(--line); }
+.bar span { display: block; height: 100%; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line); background: var(--bg); }
+.chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.chip.off { opacity: .45; }
+.meta { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; display: flex; gap: 16px; flex-wrap: wrap; }
+nav.tabs { display: flex; gap: 2px; margin-top: 12px; }
+nav.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--muted); }
+nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); background: none; }
+main { flex: 1; display: flex; min-height: 0; }
+.view { display: none; flex: 1; min-width: 0; }
+.view.active { display: flex; }
+aside { width: 340px; flex: none; border-right: 1px solid var(--line); background: var(--panel); overflow: auto; }
+aside .search { padding: 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+aside input { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+.tree { padding: 6px 0; }
+.pkg > .row { font-weight: 600; cursor: pointer; }
+.pkg > .row::before { content: "▾"; display: inline-block; width: 14px; color: var(--muted); }
+.pkg.closed > .row::before { content: "▸"; }
+.pkg.closed .files { display: none; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.row:hover { background: var(--hover); }
+.row.selected { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); }
+.files .row { padding-left: 28px; }
+.pkg.untested > .row .name, .pkg.untested .files .row { color: var(--muted); }
+.row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.mod { color: var(--muted); font-size: 11px; font-weight: 400; margin-left: 6px; }
+.row .pct { width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+.row .mini { width: 56px; }
+.row .mini .bar { width: 56px; height: 6px; }
+section.content { flex: 1; min-width: 0; overflow: auto; padding: 18px 24px 40px; }
+.filehead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.filehead h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.filehead .classes { color: var(--muted); font-size: 12px; }
+.filters { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+.filters button { font-size: 12.5px; padding: 3px 9px; }
+pre.code { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+.ln { display: grid; grid-template-columns: 56px 52px 1fr; min-height: 21px; align-items: start; }
+.ln:hover { background: var(--hover); }
+.ln .n { text-align: right; padding: 0 10px; color: var(--muted); user-select: none; font-family: var(--mono); font-size: 12px; line-height: 21px; }
+.ln .g { display: flex; gap: 3px; align-items: center; height: 21px; }
+.ln .src { font-family: var(--mono); font-size: 12.5px; line-height: 21px; white-space: pre; padding-right: 16px; }
+.ln.has { cursor: pointer; }
+.ln.has.open { background: var(--hover); }
+.dot { min-width: 18px; height: 16px; border-radius: 9px; font-size: 11px; line-height: 16px; text-align: center; color: #fff; padding: 0 5px; font-weight: 600; }
+.dot.KILLED { background: var(--killed); } .dot.SURVIVED { background: var(--survived); } .dot.TIMEOUT { background: var(--timeout); }
+.dot.NO_COVERAGE { background: var(--nocov); } .dot.RUN_ERROR { background: var(--error); } .dot.IGNORED { background: var(--ignored); }
+.ln.SURVIVED .src { background: var(--survived-bg); } .ln.NO_COVERAGE .src { background: var(--nocov-bg); }
+.ln.KILLED .src { background: var(--killed-bg); } .ln.TIMEOUT .src { background: var(--timeout-bg); } .ln.RUN_ERROR .src { background: var(--error-bg); }
+.mutants { grid-column: 1 / -1; padding: 8px 14px 10px 108px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.mutant { display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-family: var(--sans); white-space: normal; }
+.mutant:last-child { border-bottom: none; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-align: center; }
+.pill.KILLED { background: var(--killed-bg); color: var(--killed); } .pill.SURVIVED { background: var(--survived-bg); color: var(--survived); }
+.pill.TIMEOUT { background: var(--timeout-bg); color: var(--timeout); } .pill.NO_COVERAGE { background: var(--nocov-bg); color: var(--nocov); }
+.pill.RUN_ERROR { background: var(--error-bg); color: var(--error); } .pill.IGNORED { background: var(--code); color: var(--muted); }
+.mutant .desc { font-size: 13px; }
+.mutant .desc code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+.mutant .sub, .item .sub { color: var(--muted); font-size: 12px; grid-column: 2; }
+.mutant .hint, .item .hint { grid-column: 2; font-size: 12.5px; color: var(--text); background: var(--nocov-bg); border-radius: 6px; padding: 6px 10px; margin-top: 4px; }
+.item .desc { font-size: 13px; }
+.item .desc code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+details summary { cursor: pointer; color: var(--accent); }
+details ul { margin: 4px 0 0; padding-left: 18px; }
+.list { flex: 1; overflow: auto; padding: 18px 24px 40px; }
+.list h3 { margin: 18px 0 8px; font-size: 14px; }
+.list h3:first-child { margin-top: 0; }
+.list .item { display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+.item .where { font-family: var(--mono); font-size: 12px; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; background: var(--panel); position: sticky; top: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.weak td { background: var(--nocov-bg); }
+tr.failed td { background: var(--survived-bg); }
+.empty { color: var(--muted); padding: 40px; text-align: center; }
+.kv { display: grid; grid-template-columns: 180px 1fr; gap: 6px 16px; max-width: 760px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.legend { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--code); }
+@media (max-width: 900px) { aside { width: 240px; } .scorebox { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <h1>Mutation report</h1>
+      <span class="project" id="project"></span>
+    </div>
+    <div class="scorebox">
+      <div class="score" id="score">–</div>
+      <div><div class="bar" id="scorebar"></div><div class="meta" id="covered" style="margin-top:6px"></div></div>
+      <button id="theme" title="Toggle dark mode">◐</button>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="meta" id="meta"></div>
+  <nav class="tabs" id="tabs">
+    <button data-view="files" class="active">Files</button>
+    <button data-view="survivors">Survivors</button>
+    <button data-view="tests">Tests</button>
+    <button data-view="run">Run</button>
+  </nav>
+</header>
+<main>
+  <div class="view active" id="view-files">
+    <aside>
+      <div class="search"><input id="search" placeholder="Filter files…" type="search"></div>
+      <div class="tree" id="tree"></div>
+    </aside>
+    <section class="content" id="file"></section>
+  </div>
+  <div class="view" id="view-survivors"><div class="list" id="survivors"></div></div>
+  <div class="view" id="view-tests"><div class="list" id="tests"></div></div>
+  <div class="view" id="view-run"><div class="list" id="run"></div></div>
+</main>
+<script id="mutate-data" type="application/json">/*MUTATE_DATA*/</script>
+<script>
+(function () {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('mutate-data').textContent);
+  const STATUS = {
+    KILLED: 'Killed', SURVIVED: 'Survived', TIMEOUT: 'Timeout', NO_COVERAGE: 'No coverage', RUN_ERROR: 'Run error', IGNORED: 'Ignored'
+  };
+  const ORDER = ['KILLED', 'TIMEOUT', 'SURVIVED', 'NO_COVERAGE', 'RUN_ERROR', 'IGNORED'];
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const el = (tag, attrs, children) => {
+    const node = document.createElement(tag);
+    if (attrs) for (const k in attrs) { if (k === 'class') node.className = attrs[k]; else if (k === 'text') node.textContent = attrs[k]; else if (k.startsWith('on')) node.addEventListener(k.slice(2), attrs[k]); else node.setAttribute(k, attrs[k]); }
+    (children || []).forEach(c => node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    return node;
+  };
+  const pct = v => v == null ? 'n/a' : v.toFixed(1) + '%';
+  const dur = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round(ms % 60000 / 1000) + ' s';
+  const level = v => v == null ? '' : v >= DATA.thresholds.high ? 'high' : v >= DATA.thresholds.low ? 'mid' : 'low';
+  const colorOf = { KILLED: 'var(--killed)', TIMEOUT: 'var(--timeout)', SURVIVED: 'var(--survived)', NO_COVERAGE: 'var(--nocov)', RUN_ERROR: 'var(--error)', IGNORED: 'var(--ignored)' };
+
+  // ----- theme
+  const theme = document.getElementById('theme');
+  const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('mutate-theme', t); } catch (e) {} };
+  let stored = null; try { stored = localStorage.getItem('mutate-theme'); } catch (e) {}
+  applyTheme(stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  theme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+  // ----- header
+  const s = DATA.score;
+  $('#project').textContent = DATA.project || '';
+  const scoreEl = $('#score'); scoreEl.textContent = pct(s.percent); scoreEl.className = 'score ' + level(s.percent);
+  const bar = $('#scorebar');
+  const scored = s.killed + s.timeout + s.survived + s.noCoverage || 1;
+  [['KILLED', s.killed], ['TIMEOUT', s.timeout], ['SURVIVED', s.survived], ['NO_COVERAGE', s.noCoverage]].forEach(([k, n]) => {
+    if (n) bar.appendChild(el('span', { style: 'width:' + (n * 100 / scored) + '%;background:' + colorOf[k], title: STATUS[k] + ': ' + n }));
+  });
+  if (s.noCoverage > 0 && s.coveredPercent != null) $('#covered').textContent = pct(s.coveredPercent) + ' of covered mutants killed';
+  const activeStatuses = new Set(ORDER);
+  const chips = $('#chips');
+  ORDER.forEach(k => {
+    const n = { KILLED: s.killed, TIMEOUT: s.timeout, SURVIVED: s.survived, NO_COVERAGE: s.noCoverage, RUN_ERROR: s.runError, IGNORED: s.ignored }[k];
+    if (!n && k !== 'KILLED' && k !== 'SURVIVED') return;
+    const chip = el('span', { class: 'chip', title: 'Click to hide/show in the source view' }, [el('i', { style: 'background:' + colorOf[k] }), STATUS[k] + ' ', el('b', { text: n })]);
+    chip.addEventListener('click', () => { if (activeStatuses.has(k)) activeStatuses.delete(k); else activeStatuses.add(k); chip.classList.toggle('off', !activeStatuses.has(k)); renderFile(); });
+    chips.appendChild(chip);
+  });
+  $('#meta').append(
+    ...(DATA.scope ? [el('span', { text: 'Scope: ' + DATA.scope })] : []),
+    el('span', { text: s.total.toLocaleString() + ' mutants in ' + DATA.classes + ' files' }),
+    ...(DATA.untestedClasses ? [el('span', { text: DATA.untestedClasses.toLocaleString() + ' files reached by no test (' + DATA.untestedMutants.toLocaleString() + ' mutants ignored)' })] : []),
+    el('span', { text: DATA.tests.length + ' tests' }),
+    el('span', { text: dur(DATA.timings.total) + ' with ' + DATA.workers + ' worker' + (DATA.workers === 1 ? '' : 's') }),
+    el('span', { text: DATA.generatedAt + ' · mutate-ios ' + DATA.version })
+  );
+
+  // ----- tabs
+  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  function showView(name) {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  }
+
+  // ----- tree
+  const files = DATA.files;
+  const multiModule = Array.isArray(DATA.modules) && DATA.modules.length > 1;
+  const keyOf = f => (multiModule && f.module ? f.module + ':' : '') + f.path;
+  const modLabel = (f, cls) => multiModule && f.module ? [el('span', { class: cls || 'mod', text: f.module })] : [];
+  let current = null;
+  const packages = {};
+  const untestedFiles = files.filter(f => f.untested);
+  files.filter(f => !f.untested).forEach(f => { const p = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '(default)'; (packages[p] = packages[p] || []).push(f); });
+  const scoreOf = list => { const t = list.reduce((a, f) => { a.d += f.score.killed + f.score.timeout; a.u += f.score.survived + f.score.noCoverage; return a; }, { d: 0, u: 0 }); return t.d + t.u ? t.d * 100 / (t.d + t.u) : null; };
+  function miniBar(sc) {
+    const b = el('div', { class: 'bar' }); const tot = sc.killed + sc.timeout + sc.survived + sc.noCoverage || 1;
+    [['KILLED', sc.killed], ['TIMEOUT', sc.timeout], ['SURVIVED', sc.survived], ['NO_COVERAGE', sc.noCoverage]].forEach(([k, n]) => { if (n) b.appendChild(el('span', { style: 'width:' + (n * 100 / tot) + '%;background:' + colorOf[k] })); });
+    return el('span', { class: 'mini' }, [b]);
+  }
+  function renderTree(filter) {
+    const tree = $('#tree'); tree.textContent = '';
+    Object.keys(packages).sort().forEach(name => {
+      const list = packages[name].filter(f => !filter || f.path.toLowerCase().includes(filter));
+      if (!list.length) return;
+      const pkg = el('div', { class: 'pkg' });
+      const head = el('div', { class: 'row' }, [el('span', { class: 'name', text: name }), el('span', { class: 'pct', text: pct(scoreOf(list)) })]);
+      head.addEventListener('click', () => pkg.classList.toggle('closed'));
+      pkg.appendChild(head);
+      const box = el('div', { class: 'files' });
+      list.forEach(f => {
+        const row = el('div', { class: 'row' + (current === f ? ' selected' : ''), 'data-path': keyOf(f) }, [el('span', { class: 'name', text: f.path.slice(f.path.lastIndexOf('/') + 1) }, modLabel(f)), miniBar(f.score), el('span', { class: 'pct', text: pct(f.score.percent) })]);
+        row.addEventListener('click', () => selectFile(f));
+        box.appendChild(row);
+      });
+      pkg.appendChild(box); tree.appendChild(pkg);
+    });
+    const hidden = untestedFiles.filter(f => !filter || f.path.toLowerCase().includes(filter));
+    if (hidden.length) {
+      const pkg = el('div', { class: 'pkg closed untested' });
+      const head = el('div', { class: 'row' }, [el('span', { class: 'name', text: 'Reached by no test (' + hidden.length + ' files)' }), el('span', { class: 'pct', text: 'ignored' })]);
+      head.addEventListener('click', () => pkg.classList.toggle('closed'));
+      pkg.appendChild(head);
+      const box = el('div', { class: 'files' });
+      hidden.forEach(f => {
+        const row = el('div', { class: 'row' + (current === f ? ' selected' : ''), 'data-path': keyOf(f) }, [el('span', { class: 'name', text: f.path }, modLabel(f)), el('span', { class: 'pct', text: f.mutants.length })]);
+        row.addEventListener('click', () => selectFile(f));
+        box.appendChild(row);
+      });
+      pkg.appendChild(box); tree.appendChild(pkg);
+    }
+  }
+  $('#search').addEventListener('input', e => renderTree(e.target.value.trim().toLowerCase()));
+
+  // ----- file view
+  let openLines = new Set();
+  function selectFile(f, line) {
+    current = f; openLines = new Set(line ? [line] : []);
+    document.querySelectorAll('.tree .row.selected').forEach(r => r.classList.remove('selected'));
+    const row = document.querySelector('.tree .row[data-path="' + CSS.escape(keyOf(f)) + '"]'); if (row) row.classList.add('selected');
+    renderFile();
+    if (line) { const target = document.getElementById('L' + line); if (target) target.scrollIntoView({ block: 'center' }); }
+    history.replaceState(null, '', '#' + encodeURIComponent(keyOf(f)) + (line ? ':' + line : ''));
+  }
+  function worst(mutants) { for (const k of ['SURVIVED', 'NO_COVERAGE', 'RUN_ERROR', 'TIMEOUT', 'KILLED', 'IGNORED']) if (mutants.some(m => m.status === k)) return k; return ''; }
+  function mutantNode(m, withLocation, file) {
+    const node = el('div', { class: 'mutant' });
+    node.appendChild(el('span', { class: 'pill ' + m.status, text: STATUS[m.status] }));
+    const desc = el('div', { class: 'desc' });
+    const text = m.description.replace(/ \([^()]*→[^()]*\)$/, '');
+    text.split(/(`[^`]*`)/).forEach(part => desc.appendChild(part.startsWith('`') ? el('code', { text: part.slice(1, -1) }) : document.createTextNode(part)));
+    if (withLocation) desc.appendChild(el('span', { class: 'sub', text: '  ' + file.path + ':' + m.line }));
+    node.appendChild(desc);
+    const sub = [];
+    sub.push(m.operator.toLowerCase().replace(/_/g, ' ') + (m.method ? ' in ' + m.method : ''));
+    if (m.killedBy.length) sub.push('killed by ' + m.killedBy.join(', '));
+    if (m.status === 'TIMEOUT') sub.push('tests did not finish');
+    if ((m.status === 'RUN_ERROR' || m.status === 'IGNORED') && m.message) sub.push(m.message);
+    if (m.testsRun) sub.push(m.testsRun + ' test' + (m.testsRun === 1 ? '' : 's') + ' run in ' + dur(m.duration));
+    if (m.static) sub.push('static initializer: ran in a fresh process');
+    if (m.fromHistory) sub.push('from previous run');
+    if (m.copies > 1) sub.push('inline function: one verdict for its ' + m.copies + ' compiled copies');
+    node.appendChild(el('div', { class: 'sub', text: sub.join(' · ') }));
+    if (m.coveredBy.length) {
+      const d = el('details', {}, [el('summary', { text: m.coveredBy.length + ' covering test' + (m.coveredBy.length === 1 ? '' : 's') })]);
+      const ul = el('ul'); m.coveredBy.forEach(t => ul.appendChild(el('li', { class: 'mono', text: t }))); d.appendChild(ul);
+      node.appendChild(el('div', { class: 'sub' }, [d]));
+    }
+    if (m.hint) node.appendChild(el('div', { class: 'hint', text: m.hint }));
+    return node;
+  }
+  function renderFile() {
+    const box = $('#file'); box.textContent = '';
+    const f = current;
+    if (!f) { box.appendChild(el('div', { class: 'empty', text: 'Pick a file on the left. Red lines carry surviving mutants.' })); return; }
+    const head = el('div', { class: 'filehead' }, [el('h2', { text: f.path }, modLabel(f)), el('span', { class: 'score ' + level(f.score.percent), style: 'font-size:20px', text: pct(f.score.percent) }), el('span', { class: 'classes', text: f.classes.join(', ') })]);
+    box.appendChild(head);
+    const visible = f.mutants.filter(m => activeStatuses.has(m.status));
+    const byLine = {}; visible.forEach(m => (byLine[m.line] = byLine[m.line] || []).push(m));
+    const pre = el('pre', { class: 'code' });
+    const lines = f.source ? f.source.split('\n') : [];
+    if (!lines.length) {
+      box.appendChild(el('div', { class: 'legend', text: 'Source not found; pass source roots to see code. Mutants by line:' }));
+      Object.keys(byLine).map(Number).sort((a, b) => a - b).forEach(line => { byLine[line].forEach(m => { const n = mutantNode(m, false, f); n.insertBefore(el('span', { class: 'mono', text: 'line ' + line }), n.firstChild); n.style.gridTemplateColumns = '70px 110px 1fr'; pre.appendChild(n); }); });
+      box.appendChild(pre); return;
+    }
+    lines.forEach((text, i) => {
+      const line = i + 1; const ms = byLine[line] || [];
+      const w = worst(ms);
+      const ln = el('div', { class: 'ln' + (ms.length ? ' has ' + w : '') + (openLines.has(line) ? ' open' : ''), id: 'L' + line });
+      ln.appendChild(el('span', { class: 'n', text: line }));
+      const g = el('span', { class: 'g' });
+      const counts = {}; ms.forEach(m => counts[m.status] = (counts[m.status] || 0) + 1);
+      ORDER.forEach(k => { if (counts[k]) g.appendChild(el('span', { class: 'dot ' + k, text: counts[k], title: counts[k] + ' ' + STATUS[k].toLowerCase() })); });
+      ln.appendChild(g);
+      ln.appendChild(el('span', { class: 'src', text: text || ' ' }));
+      if (ms.length) {
+        ln.addEventListener('click', e => { if (e.target.closest('.mutants')) return; if (openLines.has(line)) openLines.delete(line); else openLines.add(line); renderFile(); });
+        if (openLines.has(line)) { const panel = el('div', { class: 'mutants' }); ms.forEach(m => panel.appendChild(mutantNode(m, false, f))); ln.appendChild(panel); }
+      }
+      pre.appendChild(ln);
+    });
+    box.appendChild(pre);
+    box.appendChild(el('div', { class: 'legend', text: 'Click a marked line to see its mutants. Keys: ' }, [el('kbd', { text: 'n' }), ' next survivor, ', el('kbd', { text: 'p' }), ' previous.']));
+  }
+  document.addEventListener('keydown', e => {
+    if (!current || e.target.tagName === 'INPUT' || !$('#view-files').classList.contains('active')) return;
+    if (e.key !== 'n' && e.key !== 'p') return;
+    const lines = [...new Set(current.mutants.filter(m => m.status === 'SURVIVED' || m.status === 'NO_COVERAGE').map(m => m.line))].sort((a, b) => a - b);
+    if (!lines.length) return;
+    const cur = openLines.size ? Math.max(...openLines) : 0;
+    const next = e.key === 'n' ? (lines.find(l => l > cur) ?? lines[0]) : ([...lines].reverse().find(l => l < cur) ?? lines[lines.length - 1]);
+    selectFile(current, next);
+  });
+
+  // ----- survivors
+  function renderSurvivors() {
+    const box = $('#survivors'); box.textContent = '';
+    let any = false;
+    files.forEach(f => {
+      const list = f.mutants.filter(m => m.status === 'SURVIVED' || m.status === 'NO_COVERAGE' || m.status === 'RUN_ERROR');
+      if (!list.length) return; any = true;
+      const h = el('h3', {}, [el('a', { href: '#', text: f.path, onclick: e => { e.preventDefault(); showView('files'); selectFile(f, list[0].line); } }), ...modLabel(f), ' ', el('span', { class: 'sub', style: 'color:var(--muted);font-weight:400', text: list.length + ' to look at' })]);
+      box.appendChild(h);
+      list.forEach(m => { const item = mutantNode(m, true, f); item.classList.add('item'); item.classList.remove('mutant'); item.querySelector('.desc').style.cursor = 'pointer'; item.querySelector('.desc').addEventListener('click', () => { showView('files'); selectFile(f, m.line); }); box.appendChild(item); });
+    });
+    if (!any) box.appendChild(el('div', { class: 'empty', text: 'Every mutant was killed. Nothing to look at here.' }));
+  }
+
+  // ----- tests
+  let testSort = { key: 'kills', dir: 1 };
+  function renderTests() {
+    const box = $('#tests'); box.textContent = '';
+    const weak = DATA.tests.filter(t => t.kills === 0 && t.covers > 0 && t.status === 'PASSED').length;
+    box.appendChild(el('p', { class: 'legend', style: 'margin:0 0 10px', text: DATA.tests.length + ' tests. ' + (weak ? weak + ' cover mutants but never killed one (highlighted): their assertions do not check what the code computes.' : 'Every test that reaches a mutant killed at least one.') }));
+    const table = el('table'); const thead = el('thead'); const tr = el('tr');
+    [['name', 'Test'], ['className', 'Class'], ...(multiModule ? [['module', 'Module']] : []), ['duration', 'Duration', true], ['kills', 'Kills', true], ['covers', 'Covers', true], ['status', 'Baseline']].forEach(([key, label, num]) => {
+      const th = el('th', { class: num ? 'num' : '', text: label + (testSort.key === key ? (testSort.dir > 0 ? ' ▲' : ' ▼') : '') });
+      th.addEventListener('click', () => { testSort = { key, dir: testSort.key === key ? -testSort.dir : 1 }; renderTests(); });
+      tr.appendChild(th);
+    });
+    thead.appendChild(tr); table.appendChild(thead);
+    const tbody = el('tbody');
+    const rows = [...DATA.tests].sort((a, b) => { const x = a[testSort.key], y = b[testSort.key]; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * testSort.dir; });
+    rows.forEach(t => {
+      const cls = t.status === 'FAILED' ? 'failed' : (t.kills === 0 && t.covers > 0 && t.status === 'PASSED') ? 'weak' : '';
+      tbody.appendChild(el('tr', { class: cls }, [el('td', { class: 'mono', text: t.name }), el('td', { class: 'mono', text: t.className }), ...(multiModule ? [el('td', { class: 'mono', text: t.module || '' })] : []), el('td', { class: 'num', text: t.duration.toFixed(1) + ' ms' }), el('td', { class: 'num', text: t.kills }), el('td', { class: 'num', text: t.covers }), el('td', { text: t.status.toLowerCase() + (t.message ? ': ' + t.message : '') })]));
+    });
+    table.appendChild(tbody); box.appendChild(table);
+  }
+
+  // ----- run
+  function renderRun() {
+    const box = $('#run'); box.textContent = '';
+    const t = DATA.timings;
+    const dl = el('dl', { class: 'kv' });
+    const add = (k, v) => { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); };
+    add('Total', dur(t.total));
+    add('Mutating and building', dur(t.analysis));
+    add('Starting workers', dur(t.workers) + ' (' + DATA.workers + ')');
+    add('Discovering tests', dur(t.discovery));
+    add('Baseline run', dur(t.baseline));
+    add('Running mutants', dur(t.mutants));
+    add('Reused from history', String(DATA.reused));
+    add('Operators', DATA.operators.join(', '));
+    add('Thresholds', 'high ' + DATA.thresholds.high + '%, low ' + DATA.thresholds.low + '%');
+    if (DATA.skippedTests) add('Skipped tests', String(DATA.skippedTests));
+    if (DATA.untestedClasses) add('Reached by no test', DATA.untestedClasses.toLocaleString() + ' files, ' + DATA.untestedMutants.toLocaleString() + ' mutants ignored (not scored)');
+    if (DATA.suppressedMutants) add('Left out by the author', DATA.suppressedMutants.toLocaleString() + ' mutants under mutate: disable comments (ignored, not scored)');
+    box.appendChild(dl);
+    if (multiModule) {
+      box.appendChild(el('h3', { text: 'Modules' }));
+      const table = el('table'); const thead = el('thead'); const tr = el('tr');
+      [['Module'], ['Score', true], ['Mutants', true], ['Survived', true], ['No coverage', true], ['Files', true], ['Tests', true], ['Time', true]].forEach(([label, num]) => tr.appendChild(el('th', { class: num ? 'num' : '', text: label })));
+      thead.appendChild(tr); table.appendChild(thead);
+      const tbody = el('tbody');
+      [...DATA.modules].sort((a, b) => (a.score.percent ?? 101) - (b.score.percent ?? 101)).forEach(m => {
+        tbody.appendChild(el('tr', {}, [el('td', { class: 'mono', text: m.name }), el('td', { class: 'num ' + level(m.score.percent), text: pct(m.score.percent) }), el('td', { class: 'num', text: m.score.total }), el('td', { class: 'num', text: m.score.survived }), el('td', { class: 'num', text: m.score.noCoverage }), el('td', { class: 'num', text: m.files }), el('td', { class: 'num', text: m.tests }), el('td', { class: 'num', text: dur(m.total) })]));
+      });
+      table.appendChild(tbody); box.appendChild(table);
+    }
+    if (DATA.baselineFailures.length) {
+      box.appendChild(el('h3', { text: 'Tests failing without mutations (excluded)' }));
+      const ul = el('ul'); DATA.baselineFailures.forEach(f => ul.appendChild(el('li', { class: 'mono', text: f.name + (f.message ? ': ' + f.message : '') }))); box.appendChild(ul);
+    }
+    box.appendChild(el('h3', { text: 'How to read the score' }));
+    box.appendChild(el('p', { class: 'legend', text: 'Score = (killed + timeout) / (killed + timeout + survived + no coverage). Run errors and ignored mutants are not counted. A surviving mutant is a behaviour change no test noticed; "no coverage" means no test executes that line of an otherwise tested class. Files reached by no test at all are ignored by default (--count-untested to score them): that is a coverage gap, not a test-quality one.' }));
+  }
+
+  renderTree(''); renderSurvivors(); renderTests(); renderRun();
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (hash) { const line = hash.includes(':') ? hash.slice(hash.lastIndexOf(':') + 1) : ''; const key = line ? hash.slice(0, hash.lastIndexOf(':')) : hash; const f = files.find(x => keyOf(x) === key); if (f) selectFile(f, line ? Number(line) : undefined); }
+  if (!current) {
+    const first = files.find(f => f.mutants.some(m => m.status === 'SURVIVED')) || files[0];
+    if (first) selectFile(first, (first.mutants.find(m => m.status === 'SURVIVED') || {}).line);
+  }
+})();
+</script>
+</body>
+</html>
