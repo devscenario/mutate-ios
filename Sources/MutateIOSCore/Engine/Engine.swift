@@ -25,7 +25,6 @@ public final class Engine {
         let started = nowMs()
         try FileManager.default.createDirectory(atPath: workspace.stateDir, withIntermediateDirectories: true)
         try ensureIgnored()
-        try driver.prepare(console: console)
 
         console.phase("Mutating sources")
         var phase = nowMs()
@@ -47,6 +46,7 @@ public final class Engine {
             return run
         }
         let injected = Dictionary(uniqueKeysWithValues: testFiles.enumerated().map { ($0.element, "\(SupportCode.workerClassPrefix)\($0.offset)") })
+        try driver.prepare(console: console)
         console.phase("Building the schemata copy")
         phase = nowMs()
         var compileErrors: [Int: String] = [:]

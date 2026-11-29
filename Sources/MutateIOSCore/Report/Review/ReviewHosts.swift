@@ -43,6 +43,11 @@ enum ReviewHosts {
 
     /// The host whose CI this is; `MUTATE_REVIEW_TOKEN` overrides the host's own token variable.
     static func detect(_ env: [String: String]) -> (ReviewHost, ReviewTarget)? {
+        if let found = XcodeCloud.detect(env) {
+            var (host, target) = found
+            if let token = env["MUTATE_REVIEW_TOKEN"], !token.isEmpty { target.token = token }
+            return (host, target)
+        }
         for host in all {
             guard var target = host.detect(env) else { continue }
             if let token = env["MUTATE_REVIEW_TOKEN"], !token.isEmpty { target.token = token }
@@ -52,6 +57,7 @@ enum ReviewHosts {
     }
 
     static func baseRef(_ env: [String: String]) -> String? {
+        if XcodeCloud.isXcodeCloud(env) { return nonEmpty(env["CI_PULL_REQUEST_TARGET_BRANCH"]).map { "origin/\($0)" } }
         for host in all where host.detect(env) != nil { return host.baseRef(env) }
         return nil
     }
@@ -325,3 +331,34 @@ struct AzureDevOpsHost: ReviewHost {
 }
 
 func nonEmpty(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
+
+/// Xcode Cloud: not a host of its own but a CI in front of GitHub, GitLab or Bitbucket. The pull request
+/// comes from `CI_PULL_REQUEST_HTML_URL`; the token from a secret environment variable of the workflow
+/// (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `BITBUCKET_TOKEN` or `MUTATE_REVIEW_TOKEN`).
+enum XcodeCloud {
+    static func isXcodeCloud(_ env: [String: String]) -> Bool { env["CI_XCODE_CLOUD"] != nil || env["CI_XCODEBUILD_ACTION"] != nil && env["CI_WORKFLOW"] != nil }
+
+    static func detect(_ env: [String: String]) -> (ReviewHost, ReviewTarget)? {
+        guard isXcodeCloud(env), let url = nonEmpty(env["CI_PULL_REQUEST_HTML_URL"]).flatMap(URL.init(string:)), let server = url.host else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        let head = nonEmpty(env["CI_PULL_REQUEST_SOURCE_COMMIT"]) ?? env["CI_COMMIT"]
+        let number = nonEmpty(env["CI_PULL_REQUEST_NUMBER"])
+        let scheme = url.scheme ?? "https"
+        if let pull = parts.firstIndex(of: "pull"), pull >= 2, server.contains("github") {
+            let repository = parts[0..<pull].joined(separator: "/")
+            let api = server == "github.com" ? "https://api.github.com" : "\(scheme)://\(server)/api/v3"
+            return (GitHubHost(), ReviewTarget(host: "github", repository: repository, apiUrl: api, serverUrl: "\(scheme)://\(server)",
+                                               token: nonEmpty(env["GITHUB_TOKEN"]), pullRequest: number ?? parts.last, headSha: head))
+        }
+        if let dash = parts.firstIndex(of: "-"), parts.count > dash + 2, parts[dash + 1] == "merge_requests" {
+            let path = parts[0..<dash].joined(separator: "/")
+            return (GitLabHost(), ReviewTarget(host: "gitlab", repository: ReviewHosts.encodePath(path), project: path, apiUrl: "\(scheme)://\(server)/api/v4",
+                                               serverUrl: "\(scheme)://\(server)", token: nonEmpty(env["GITLAB_TOKEN"]), pullRequest: number ?? parts[dash + 2], headSha: head))
+        }
+        if server.contains("bitbucket"), let pull = parts.firstIndex(of: "pull-requests"), pull >= 2 {
+            return (BitbucketHost(), ReviewTarget(host: "bitbucket", repository: parts[0..<pull].joined(separator: "/"), apiUrl: "https://api.bitbucket.org/2.0",
+                                                  serverUrl: "https://bitbucket.org", token: nonEmpty(env["BITBUCKET_TOKEN"]), pullRequest: number ?? parts[pull + 1], headSha: head))
+        }
+        return nil
+    }
+}

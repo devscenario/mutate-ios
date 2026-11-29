@@ -38,6 +38,10 @@ enum Dashboard {
         if let repo = env["GITHUB_REPOSITORY"], repo.contains("/") { return "github.com/\(repo)" }
         if let path = env["CI_PROJECT_PATH"], path.contains("/") { return "\(env["CI_SERVER_HOST"] ?? "gitlab.com")/\(path)" }
         if let full = env["BITBUCKET_REPO_FULL_NAME"], full.contains("/") { return "bitbucket.org/\(full)" }
+        if let url = nonEmpty(env["CI_PULL_REQUEST_HTML_URL"]).flatMap(URL.init(string:)), let host = url.host, XcodeCloud.isXcodeCloud(env) {
+            let parts = url.path.split(separator: "/")
+            if parts.count >= 2 { return "\(host)/\(parts[0])/\(parts[1])" }
+        }
         if env["TF_BUILD"] != nil, let project = env["SYSTEM_TEAMPROJECT"], let repo = env["BUILD_REPOSITORY_NAME"] { return "dev.azure.com/\(project)/\(repo)" }
         return nil
     }
@@ -45,7 +49,7 @@ enum Dashboard {
     /// The branch the job runs for: a pull request's own branch, else the ref that was pushed.
     static func versionFrom(_ env: [String: String]) -> String? {
         [env["GITHUB_HEAD_REF"], env["GITHUB_REF_NAME"], env["CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"], env["CI_COMMIT_REF_NAME"],
-         env["BITBUCKET_BRANCH"], env["SYSTEM_PULLREQUEST_SOURCEBRANCH"]?.replacingOccurrences(of: "refs/heads/", with: ""), env["BUILD_SOURCEBRANCHNAME"]]
+         env["BITBUCKET_BRANCH"], env["CI_PULL_REQUEST_SOURCE_BRANCH"], env["CI_BRANCH"], env["SYSTEM_PULLREQUEST_SOURCEBRANCH"]?.replacingOccurrences(of: "refs/heads/", with: ""), env["BUILD_SOURCEBRANCHNAME"]]
             .compactMap(nonEmpty).first
     }
 

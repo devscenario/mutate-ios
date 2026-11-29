@@ -108,4 +108,21 @@ final class ReviewTests: XCTestCase {
         Dashboard.publish(reportJson: "{}", target: target, http: http, console: Console(color: false))
         XCTAssertEqual(http.requests.map(\.method), ["PUT"])
     }
+
+    func testXcodeCloudPullRequestsGoToTheirGitHost() throws {
+        var env = ["CI_XCODE_CLOUD": "TRUE", "CI_WORKFLOW": "PR", "CI_XCODEBUILD_ACTION": "test-without-building",
+                   "CI_PULL_REQUEST_HTML_URL": "https://github.com/org/app/pull/12", "CI_PULL_REQUEST_NUMBER": "12",
+                   "CI_PULL_REQUEST_SOURCE_COMMIT": "def", "CI_PULL_REQUEST_TARGET_BRANCH": "main", "GITHUB_TOKEN": "t"]
+        let (host, target) = try XCTUnwrap(ReviewHosts.detect(env))
+        XCTAssertEqual(host.name, "github")
+        XCTAssertEqual([target.repository, target.pullRequest, target.headSha, target.apiUrl], ["org/app", "12", "def", "https://api.github.com"])
+        XCTAssertEqual(ReviewHosts.baseRef(env), "origin/main")
+        XCTAssertEqual(Dashboard.projectFrom(env), "github.com/org/app")
+        env["CI_PULL_REQUEST_HTML_URL"] = "https://gitlab.com/group/sub/app/-/merge_requests/5"
+        env["CI_PULL_REQUEST_NUMBER"] = nil
+        let gitlab = try XCTUnwrap(ReviewHosts.detect(env))
+        XCTAssertEqual([gitlab.0.name, gitlab.1.repository, gitlab.1.pullRequest], ["gitlab", "group%2Fsub%2Fapp", "5"])
+        env["CI_PULL_REQUEST_HTML_URL"] = "https://bitbucket.org/ws/app/pull-requests/9"
+        XCTAssertEqual(ReviewHosts.detect(env)?.1.repository, "ws/app")
+    }
 }
