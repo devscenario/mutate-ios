@@ -55,13 +55,15 @@ in `history.json` with the file's hash, so the next run leaves them out before i
 
 ### Objective-C and C
 
-`Mutation/ObjC/CMutator.swift` handles `.m` and `.c` files without a compiler front end: `CTokenizer`
+`Mutation/ObjC/CMutator.swift` handles `.m`, `.mm` and `.c` files without a compiler front end: `CTokenizer`
 drops comments, strings stay single tokens, preprocessor lines are skipped, and brackets are matched. The
-condition of each `if`/`while`/`for` and each `return` expression go through a precedence parser over the
-tokens: `?:`, `,` and assignments split an expression into parts; the lowest-precedence binary operator in
+condition of each `if`/`while`/`for`, each `return` expression and the right-hand side of each assignment
+statement in a function body go through a precedence parser over the tokens: `?:`, `,` and assignments split an expression into parts; the lowest-precedence binary operator in
 a binary position (after an operand: an identifier, a literal, `)` or `]`) splits it into operands, with
 the full C precedence table so `&`, `|`, `<<` and `*` group correctly even though they are not mutated.
-A paren group followed by an operand is a cast and stays whole; message sends and calls stay whole. The
+A paren group followed by an operand is a cast and stays whole; message sends and calls stay whole; `*` in
+a binary position is multiplication (declarations are never parsed). A `{` preceded by `^`, `]` or a
+lambda's parameter list opens a closure whose returns are its own. The
 declared return type comes from the method signature (`- (BOOL)…`) or the C function's prefix; a `return`
 inside a block literal has none.
 
@@ -77,6 +79,10 @@ inside them are marked static (syntactically) and run in a fresh worker started 
 `MUTATE_IOS_ACTIVE=<id>`, against every passing test (tests that reached the site first).
 
 ## Workers
+
+Objective-C-only test targets get `SupportCode.objcWorker`, the same loop in Objective-C, appended to one
+of their `.m` files; an Xcode run finds their target from the build's object files
+(`<Target>.build/Objects-normal/<arch>/<file>.o`), since only Swift files are listed in `.SwiftFileList`.
 
 A worker is an ordinary XCTest method, `__MutateIOSWorker_<n>.testWorker`, appended to each unit-test file
 (XCTest or Swift Testing) of the copy. Outside a mutation run it returns at once. With `MUTATE_IOS_WORKER=<dir>` it indexes

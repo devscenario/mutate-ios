@@ -3,9 +3,10 @@ import Foundation
 /// Objective-C (`.m`) and C (`.c`) files, the lightweight way: no full parser, a tokenizer plus a small
 /// precedence parser for the expressions where most logic lives. Mutated:
 ///
-/// - conditions of `if`, `while` and `for`, and `return` expressions: relational, equality, logical,
-///   `+`/`-`/`/`/`%` (never `*`, which cannot be told from a pointer without types), `!` removal,
-///   `YES`/`NO` and `true`/`false`;
+/// - conditions of `if`, `while` and `for`, `return` expressions and the right-hand side of assignments in
+///   function bodies: relational, equality, logical, `+`/`-`/`*`/`/`/`%` (a `*` after an operand inside an
+///   expression is multiplication; declarations are never parsed as expressions), `!` removal,
+///   `YES`/`NO` and `true`/`false`; compound assignments (`+=` ↔ `-=`, `*=` ↔ `/=`);
 /// - return values, from the method's or function's declared type (`BOOL`, numbers, object pointers);
 /// - message sends and function calls standing alone as statements (removed).
 ///
@@ -60,7 +61,7 @@ final class CMutator {
                 guard let end = statementEnd(i + 1), end > i + 1, !contains(i + 1, end, "{") else { continue }
                 edits.append((tokens[i + 1].start, tokens[end - 1].end, returnSite(i, i + 1, end)))
             case (.punct, "["), (.identifier, _):
-                if let edit = removableCall(i) { edits.append(edit) }
+                if let edit = assignment(i) ?? removableCall(i) { edits.append(edit) }
             default:
                 continue
             }
@@ -127,6 +128,7 @@ final class CMutator {
         case "||": return [(.logicalOperators, "&&")]
         case "+": return leftIsText || rightIsText ? [] : [(.math, "-")]
         case "-": return [(.math, "+")]
+        case "*": return [(.math, "/")] // in an expression, after an operand: multiplication, never a pointer
         case "/": return [(.math, "*")]
         case "%": return [(.math, "*")]
         default: return []
@@ -179,6 +181,43 @@ final class CMutator {
         ])
     }
 
+    private static let statementKeywords: Set<String> = ["if", "while", "for", "return", "switch", "case", "do", "else", "default", "goto",
+                                                          "break", "continue", "@try", "@catch", "@finally", "@synchronized", "@autoreleasepool", "throw", "try"]
+    private static let assignments: Set<String> = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="]
+    private static let compound: [String: String] = ["+=": "-=", "-=": "+=", "*=": "/=", "/=": "*="]
+
+    /// `target = expression;` (or `+=` …) in a function body: the right-hand side's sites, and the compound
+    /// operator swapped.
+    private func assignment(_ i: Int) -> (start: Int, end: Int, text: String)? {
+        guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), !Self.statementKeywords.contains(tokens[i].text),
+              let end = statementEnd(i), end > i + 2, !contains(i, end, "{"), insideFunctionBody(i),
+              let k = topLevel(i, end).first(where: { Self.assignments.contains(tokens[$0].text) }), k > i, k + 1 < end else { return nil }
+        let rhs = render(k + 1, end)
+        let op = tokens[k].text
+        guard let newOp = Self.compound[op] else { return (tokens[k + 1].start, tokens[end - 1].end, rhs) }
+        let lhs = text(i, k)
+        let original = lhs + gap(k - 1, k) + op + gap(k, k + 1) + rhs
+        let replaced = site(i, end, original: original, candidates: [
+            .init(op: .math, original: display(i, end), replacement: "\(display(i, k)) \(newOp) \(display(k + 1, end))",
+                  description: "changed \(op) to \(newOp)", code: "\(lhs) \(newOp) \(rhs)"),
+        ])
+        return (tokens[i].start, tokens[end - 1].end, replaced)
+    }
+
+    /// True inside a function, method, block or lambda body, not inside an `enum`, `struct` or `union`
+    /// body, an initializer or an instance-variable block, where values must stay constant expressions.
+    private func insideFunctionBody(_ i: Int) -> Bool {
+        guard let open = pairs.filter({ tokens[$0.key].text == "{" && $0.key < i && $0.value > i }).map(\.key).max() else { return false }
+        var k = open - 1
+        while k >= 0, k >= open - 8, ![";", "}", "{"].contains(tokens[k].text) {
+            if ["enum", "struct", "union", "NS_ENUM", "NS_OPTIONS", "NS_CLOSED_ENUM", "=", "@interface", "@implementation"].contains(tokens[k].text) {
+                return tokens[k].text == "@implementation" && open - k > 2 // `@implementation A {` is the ivar block
+            }
+            k -= 1
+        }
+        return true
+    }
+
     /// `[receiver message];` or `function(args);` alone in a block: removed behind a switch.
     private func removableCall(_ i: Int) -> (start: Int, end: Int, text: String)? {
         guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), settings.operators.contains(.voidCalls) else { return nil }
@@ -223,8 +262,11 @@ final class CMutator {
         return Self.kind(of: declaredType(beforeBody: open))
     }
 
+    /// A block literal (`^{`, `^(…) {`, `^T(…) {`) or a C++ lambda (`[…] {`, `[…](…) {`): its returns are its own.
     private func isBlockLiteral(_ open: Int) -> Bool {
         var k = open - 1
+        if k >= 0, tokens[k].text == "]" { return true }
+        if k >= 0, tokens[k].text == ")", let paren = pairs.first(where: { $0.value == k })?.key, paren > 0, tokens[paren - 1].text == "]" { return true }
         if k >= 0, tokens[k].text == ")", let paren = pairs.first(where: { $0.value == k })?.key { k = paren - 1 }
         if k >= 0, tokens[k].kind == .identifier, k > 0, tokens[k - 1].text == "^" { return true }
         return k >= 0 && tokens[k].text == "^"

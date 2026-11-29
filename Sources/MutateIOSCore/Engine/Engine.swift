@@ -157,7 +157,10 @@ public final class Engine {
         for round in 1...config.maxBuildRounds {
             var overrides: [String: String] = [:]
             for analysis in analyses { if let text = analysis.schemata { overrides[analysis.path] = text } }
-            for path in testFiles { overrides[path] = ProjectFiles.read(config.root, path) + SupportCode.worker(index: Int(injected[path]!.dropFirst(SupportCode.workerClassPrefix.count))!) }
+            for path in testFiles {
+                let index = Int(injected[path]!.dropFirst(SupportCode.workerClassPrefix.count))!
+                overrides[path] = ProjectFiles.read(config.root, path) + (Analyzer.isCFamily(path) ? SupportCode.objcWorker(index: index) : SupportCode.worker(index: index))
+            }
             try workspace.sync(overrides: overrides)
             let log = workspace.stateDir + "/build.log"
             let started = nowMs()

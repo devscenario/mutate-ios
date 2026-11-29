@@ -28,8 +28,9 @@ final class ObjCTests: XCTestCase {
         XCTAssertEqual(ops(analyze(source)), [
             "CONDITIONALS_BOUNDARY n > 0 → n >= 0", "NEGATE_CONDITIONALS n > 0 → n <= 0", "REMOVE_NEGATION !self.closed → self.closed",
             "LOGICAL_OPERATORS n > 0 && !self.closed → n > 0 || !self.closed", "VOID_CALLS [self log] → ",
-            "CONDITIONALS_BOUNDARY i < n → i <= n", "NEGATE_CONDITIONALS i < n → i >= n", "NEGATE_CONDITIONALS n == 3 → n != 3",
-        ], "assignments and `*` are left alone; a returned comparison gets no return-value mutant")
+            "CONDITIONALS_BOUNDARY i < n → i <= n", "NEGATE_CONDITIONALS i < n → i >= n", "MATH total * 2 → total / 2",
+            "NEGATE_CONDITIONALS n == 3 → n != 3",
+        ], "a returned comparison gets no return-value mutant")
     }
 
     func testReturnValuesFollowTheDeclaredType() {
@@ -108,5 +109,87 @@ final class ObjCTests: XCTestCase {
         try again.schemata!.write(toFile: dir + "/f.c", atomically: true, encoding: .utf8)
         let fixed = try Shell.run(["xcrun", "clang", "-fsyntax-only", dir + "/f.c"])
         XCTAssertTrue(fixed.succeeded, fixed.output)
+    }
+
+    func testAssignmentsCompoundOperatorsAndConstants() {
+        let source = """
+        typedef NS_ENUM(NSInteger, Mode) { ModeA = 1 << 2, ModeB = 3 + 4 };
+        static const int kLimit = 10 * 2;
+        struct Size { int w; };
+        @implementation A {
+            int _count;
+        }
+        - (void)update:(NSString *)name {
+            NSString *label = name;
+            double area = self.w * self.h;
+            _count += 2;
+            self.ratio /= 3;
+            ready = YES;
+        }
+        @end
+        """
+        XCTAssertEqual(ops(analyze(source)), [
+            "MATH self.w * self.h → self.w / self.h", "MATH _count += 2 → _count -= 2", "MATH self.ratio /= 3 → self.ratio *= 3",
+            "BOOLEAN_LITERALS YES → NO",
+        ], "enum values and file-scope constants stay constant expressions; a pointer declaration is not an expression")
+    }
+
+    func testObjectiveCPlusPlusScopesAndLambdas() {
+        let source = """
+        @implementation P
+        - (BOOL)any {
+            auto above = [self](int v) { return v > limit; };
+            return std::count_if(items.begin(), items.end(), above) > 0;
+        }
+        @end
+        """
+        XCTAssertEqual(ops(analyze(source, path: "P.mm", operators: [.conditionalsBoundary, .returnValues])), [
+            "CONDITIONALS_BOUNDARY v > limit → v >= limit",
+            "CONDITIONALS_BOUNDARY std::count_if(items.begin(), items.end(), above) > 0 → std::count_if(items.begin(), items.end(), above) >= 0",
+        ], "`::` is one token, not a ternary's `:`; a lambda's return is not the method's")
+    }
+
+    func testObjectiveCPlusPlusSchemataCompilesWithClang() throws {
+        let source = """
+        #import <Foundation/Foundation.h>
+        #include <vector>
+        #include <cmath>
+        @interface P : NSObject
+        - (double)length;
+        @end
+        @implementation P {
+            std::vector<double> _values;
+        }
+        - (double)length {
+            double total = 0;
+            for (size_t i = 1; i < _values.size(); i++) {
+                total += std::fabs(_values[i] - _values[i - 1]);
+            }
+            auto big = [](double v) { return v > 10; };
+            return big(total) ? total * 2 : total;
+        }
+        @end
+        """
+        let analysis = analyze(source, path: "P.mm")
+        XCTAssertGreaterThan(analysis.mutants.count, 5)
+        let dir = NSTemporaryDirectory() + "mutate-ios-tests-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        try analysis.schemata!.write(toFile: dir + "/P.mm", atomically: true, encoding: .utf8)
+        let result = try Shell.run(["xcrun", "clang++", "-fsyntax-only", "-fobjc-arc", "-std=c++17", "-Werror", "-Wno-unused-value", dir + "/P.mm"])
+        XCTAssertTrue(result.succeeded, result.output)
+    }
+
+    /// The Objective-C worker appended to a test file compiles against XCTest.
+    func testObjectiveCWorkerCompiles() throws {
+        let dir = NSTemporaryDirectory() + "mutate-ios-tests-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let test = "#import <XCTest/XCTest.h>\n@interface ATests : XCTestCase\n@end\n@implementation ATests\n- (void)testA { XCTAssertTrue(YES); }\n@end\n"
+        try (test + SupportCode.objcWorker(index: 3)).write(toFile: dir + "/ATests.m", atomically: true, encoding: .utf8)
+        let platform = try Shell.run(["xcrun", "--sdk", "macosx", "--show-sdk-platform-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let result = try Shell.run(["xcrun", "--sdk", "macosx", "clang", "-fsyntax-only", "-fobjc-arc", "-fmodules", "-Werror",
+                                    "-F", platform + "/Developer/Library/Frameworks", dir + "/ATests.m"])
+        XCTAssertTrue(result.succeeded, result.output)
     }
 }

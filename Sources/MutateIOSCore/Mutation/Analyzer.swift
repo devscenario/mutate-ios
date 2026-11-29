@@ -18,8 +18,8 @@ public struct FileAnalysis: Sendable {
 }
 
 public enum Analyzer {
-    /// Objective-C and C sources go through [CMutator]; everything else is Swift.
-    static func isCFamily(_ path: String) -> Bool { path.hasSuffix(".m") || path.hasSuffix(".c") }
+    /// Objective-C, Objective-C++ and C sources go through [CMutator]; everything else is Swift.
+    static func isCFamily(_ path: String) -> Bool { [".m", ".mm", ".c"].contains { path.hasSuffix($0) } }
 
     public struct Options: Sendable {
         public var operators: Set<MutationOperator> = Set(MutationOperator.allCases)

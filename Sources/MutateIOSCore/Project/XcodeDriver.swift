@@ -49,7 +49,7 @@ final class XcodeDriver: ProjectDriver {
     }
 
     func testFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
+        ProjectFiles.swiftFiles(under: root, includeObjC: true).filter { !$0.hasSuffix(".c") && ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
     }
 
     func build(workspace: Workspace, log: String) throws -> Shell.Result {
@@ -75,6 +75,21 @@ final class XcodeDriver: ProjectDriver {
             for file in files {
                 let relative = String(file).relative(to: workspace.workRoot)
                 if let worker = injected[relative], !seen.contains(target) {
+                    seen.insert(target)
+                    result.append(TestBundle(name: target, workerTest: "\(worker)/testWorker"))
+                }
+            }
+        }
+        // Objective-C test files are in no SwiftFileList: their object files name the target.
+        let objc = injected.filter { Analyzer.isCFamily($0.key) }
+        if !objc.isEmpty, let objects = FileManager.default.enumerator(atPath: intermediates) {
+            let byBase = Dictionary(objc.map { ((($0.key as NSString).lastPathComponent as NSString).deletingPathExtension, $0.value) }, uniquingKeysWith: { a, _ in a })
+            while let path = objects.nextObject() as? String {
+                guard path.hasSuffix(".o"), path.contains("/Objects-normal/"),
+                      let worker = byBase[((path as NSString).lastPathComponent as NSString).deletingPathExtension],
+                      let targetDir = path.components(separatedBy: "/").last(where: { $0.hasSuffix(".build") && !$0.hasSuffix(".xcodeproj") }) else { continue }
+                let target = (targetDir as NSString).deletingPathExtension
+                if !seen.contains(target) {
                     seen.insert(target)
                     result.append(TestBundle(name: target, workerTest: "\(worker)/testWorker"))
                 }

@@ -77,7 +77,7 @@ enum SupportCode {
             if (raw && sscanf(raw, "%d:%lu", &pid, &address) == 2 && pid == getpid() && address) return (int64_t *)address;
             const char *sites = getenv("MUTATE_IOS_SITES");
             long probes = sites ? atol(sites) : 65536;
-            int64_t *state = calloc(1, 16 + (size_t)probes);
+            int64_t *state = (int64_t *)calloc(1, 16 + (size_t)probes);
             const char *active = getenv("MUTATE_IOS_ACTIVE");
             state[0] = active ? atoll(active) : 0;
             state[1] = probes;
@@ -101,6 +101,155 @@ enum SupportCode {
     }
 
     static let workerClassPrefix = "__MutateIOSWorker_"
+
+    /// The worker for a test target with only Objective-C test files, appended to one of them: the same
+    /// command protocol as the Swift worker (XCTest only; Swift Testing needs a Swift file in the target).
+    static func objcWorker(index n: Int) -> String {
+        """
+
+        \(marker) (worker, generated in a temporary copy)
+        #import <XCTest/XCTest.h>
+        #include <stdint.h>
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <unistd.h>
+
+        static int64_t *__mutate_worker_state_\(n)(void) {
+            const char *raw = getenv("MUTATE_IOS_STATE");
+            int pid = 0; unsigned long address = 0;
+            if (raw && sscanf(raw, "%d:%lu", &pid, &address) == 2 && pid == getpid() && address) return (int64_t *)address;
+            const char *sites = getenv("MUTATE_IOS_SITES");
+            long probes = sites ? atol(sites) : 65536;
+            int64_t *state = (int64_t *)calloc(1, 16 + (size_t)probes);
+            const char *active = getenv("MUTATE_IOS_ACTIVE");
+            state[0] = active ? atoll(active) : 0;
+            state[1] = probes;
+            char value[64];
+            snprintf(value, sizeof value, "%d:%lu", getpid(), (unsigned long)state);
+            setenv("MUTATE_IOS_STATE", value, 1);
+            return state;
+        }
+
+        @interface __MutateWarmUp_\(n) : XCTestCase
+        @end
+        @implementation __MutateWarmUp_\(n)
+        - (void)testFirstFailure {
+            if (NSProcessInfo.processInfo.environment[@"MUTATE_IOS_WORKER"]) XCTFail(@"mutate-ios worker warm-up");
+        }
+        @end
+
+        @interface __MutateWorkerLoop_\(n) : NSObject <XCTestObservation>
+        @property (copy) NSString *dir;
+        @property (strong) NSMutableDictionary<NSString *, Class> *classes;
+        @property (strong) NSMutableArray<NSString *> *ids;
+        @property (copy) NSString *failure;
+        @end
+
+        @implementation __MutateWorkerLoop_\(n)
+        - (NSString *)methodOf:(XCTest *)test {
+            NSString *name = test.name; // "-[Class method]"
+            NSRange space = [name rangeOfString:@" " options:NSBackwardsSearch];
+            if (space.location == NSNotFound) return name;
+            NSString *method = [name substringFromIndex:space.location + 1];
+            return [method hasSuffix:@"]"] ? [method substringToIndex:method.length - 1] : method;
+        }
+        - (void)index:(XCTest *)test {
+            if ([test isKindOfClass:XCTestSuite.class]) { for (XCTest *child in ((XCTestSuite *)test).tests) [self index:child]; return; }
+            if (![test isKindOfClass:XCTestCase.class]) return;
+            NSString *name = NSStringFromClass(test.class);
+            if ([name rangeOfString:@"__Mutate"].location != NSNotFound) return;
+            self.classes[name] = test.class;
+            [self.ids addObject:[NSString stringWithFormat:@"%@/%@", name, [self methodOf:test]]];
+        }
+        - (void)write:(id)object to:(NSString *)name {
+            NSData *data = [NSJSONSerialization dataWithJSONObject:object options:0 error:nil];
+            NSString *tmp = [self.dir stringByAppendingFormat:@"/.%@", name];
+            [data writeToFile:tmp atomically:NO];
+            rename(tmp.fileSystemRepresentation, [self.dir stringByAppendingFormat:@"/%@", name].fileSystemRepresentation);
+        }
+        - (void)testCase:(XCTestCase *)testCase didRecordIssue:(XCTIssue *)issue {
+            if (!self.failure) self.failure = issue.compactDescription;
+        }
+        - (NSArray *)runTest:(NSString *)identifier {
+            NSArray<NSString *> *parts = [identifier componentsSeparatedByString:@"/"];
+            Class cls = parts.count == 2 ? self.classes[parts[0]] : nil;
+            if (!cls) return @[@"FAILED", @"unknown test"];
+            XCTest *found = nil;
+            for (XCTest *test in [XCTestSuite testSuiteForTestCaseClass:cls].tests) if ([[self methodOf:test] isEqualToString:parts[1]]) found = test;
+            if (!found) return @[@"FAILED", @"unknown test"];
+            self.failure = nil;
+            [found runTest];
+            XCTestRun *run = found.testRun;
+            if (run.hasBeenSkipped) return @[@"SKIPPED"];
+            return run.hasSucceeded ? @[@"PASSED"] : @[@"FAILED", self.failure ?: @"failed"];
+        }
+        - (NSArray *)run:(NSDictionary *)command {
+            int64_t *state = __mutate_worker_state_\(n)();
+            NSArray<NSString *> *tests = command[@"tests"] ?: @[];
+            BOOL probes = [command[@"probes"] boolValue], stop = command[@"stopAtFailure"] ? [command[@"stopAtFailure"] boolValue] : YES;
+            state[0] = [command[@"active"] longLongValue];
+            long count = (long)state[1];
+            unsigned char *bytes = (unsigned char *)state + 16;
+            NSMutableArray *results = [NSMutableArray array];
+            for (NSString *identifier in tests) {
+                if (probes) memset(bytes, 0, (size_t)count);
+                [[identifier dataUsingEncoding:NSUTF8StringEncoding] writeToFile:[self.dir stringByAppendingString:@"/current"] atomically:NO];
+                NSDate *started = [NSDate date];
+                NSArray *outcome = [self runTest:identifier];
+                NSMutableDictionary *result = [@{@"id": identifier, @"status": outcome[0], @"ms": @(-started.timeIntervalSinceNow * 1000)} mutableCopy];
+                if (outcome.count > 1) result[@"message"] = outcome[1];
+                if (probes) {
+                    NSMutableArray *hits = [NSMutableArray array];
+                    for (long site = 0; site < count; site++) if (bytes[site]) [hits addObject:@(site)];
+                    result[@"hits"] = hits;
+                }
+                [results addObject:result];
+                if (stop && [outcome[0] isEqualToString:@"FAILED"]) break;
+            }
+            state[0] = 0;
+            return results;
+        }
+        - (void)serve {
+            self.classes = [NSMutableDictionary dictionary];
+            self.ids = [NSMutableArray array];
+            [self index:XCTestSuite.defaultTestSuite];
+            [XCTestObservationCenter.sharedTestObservationCenter addTestObserver:self];
+            for (XCTest *test in [XCTestSuite testSuiteForTestCaseClass:__MutateWarmUp_\(n).class].tests) [test runTest];
+            [self write:@{@"pid": @(getpid()), @"tests": self.ids} to:@"ready.json"];
+            long seq = 0, idle = 0;
+            while (YES) {
+                @autoreleasepool {
+                    NSString *path = [self.dir stringByAppendingFormat:@"/in-%ld.json", seq];
+                    NSData *data = [NSData dataWithContentsOfFile:path];
+                    NSDictionary *command = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+                    if (!command) {
+                        usleep(300);
+                        if (++idle > 2000000 || ![NSFileManager.defaultManager fileExistsAtPath:self.dir]) return;
+                        continue;
+                    }
+                    idle = 0;
+                    [NSFileManager.defaultManager removeItemAtPath:path error:nil];
+                    if ([command[@"cmd"] isEqualToString:@"exit"]) { [self write:@{@"ok": @YES} to:[NSString stringWithFormat:@"out-%ld.json", seq]]; return; }
+                    [self write:@{@"results": [self run:command]} to:[NSString stringWithFormat:@"out-%ld.json", seq]];
+                    seq++;
+                }
+            }
+        }
+        @end
+
+        @interface \(workerClassPrefix)\(n) : XCTestCase
+        @end
+        @implementation \(workerClassPrefix)\(n)
+        - (void)testWorker {
+            NSString *dir = NSProcessInfo.processInfo.environment[@"MUTATE_IOS_WORKER"];
+            if (!dir) return;
+            __MutateWorkerLoop_\(n) *loop = [__MutateWorkerLoop_\(n) new];
+            loop.dir = dir;
+            [loop serve];
+        }
+        @end
+        """
+    }
 
     /// The worker: a test that, when `MUTATE_IOS_WORKER` names a directory, serves commands from it
     /// for the life of the process, running other tests of the bundle in place. Elsewhere it does nothing.

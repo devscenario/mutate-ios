@@ -60,7 +60,7 @@ enum TestClasses {
     static func hashes(root: String, testFiles: [String]) -> [String: String] {
         var result: [String: String] = [:]
         var byDirectory: [String: [String]] = [:]
-        let regex = try! NSRegularExpression(pattern: #"(?:class|struct|enum|actor|extension)\s+(\w+)"#)
+        let regex = try! NSRegularExpression(pattern: #"(?:class|struct|enum|actor|extension|@implementation)\s+(\w+)"#)
         for path in testFiles {
             let source = ProjectFiles.read(root, path)
             let hash = contentHash(source)

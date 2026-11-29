@@ -1,0 +1,37 @@
+name: ObjCKit
+options:
+  bundleIdPrefix: io.github.devscenario
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    CODE_SIGN_IDENTITY: "-"
+    CLANG_CXX_LANGUAGE_STANDARD: c++17
+targets:
+  Geometry:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/Geometry
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Sources/Geometry/include
+  GeometryTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/GeometryTests]
+    dependencies:
+      - target: Geometry
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Sources/Geometry/include
+schemes:
+  Geometry:
+    build:
+      targets:
+        Geometry: all
+        GeometryTests: [test]
+    test:
+      targets: [GeometryTests]

@@ -16,7 +16,7 @@ enum CompileErrors {
 
     static func parse(_ output: String) -> [Diagnostic] {
         var result: [Diagnostic] = []
-        let regex = try! NSRegularExpression(pattern: #"^(/[^:\n]+\.(?:swift|m|c)):(\d+):(\d+): error: (.*)$"#, options: .anchorsMatchLines)
+        let regex = try! NSRegularExpression(pattern: #"^(/[^:\n]+\.(?:swift|mm|m|c)):(\d+):(\d+): error: (.*)$"#, options: .anchorsMatchLines)
         let ns = output as NSString
         for match in regex.matches(in: output, range: NSRange(location: 0, length: ns.length)) {
             let diagnostic = Diagnostic(

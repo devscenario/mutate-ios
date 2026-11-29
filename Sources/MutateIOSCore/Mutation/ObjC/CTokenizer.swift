@@ -12,7 +12,7 @@ struct CToken {
 
 enum CTokenizer {
     private static let puncts = ["<<=", ">>=", "...", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||",
-                                 "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "##"]
+                                 "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "##", "::"]
 
     static func tokenize(_ source: String) -> [CToken] {
         let bytes = Array(source.utf8)

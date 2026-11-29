@@ -45,6 +45,8 @@ jobs:
         run: .build/release/mutate-ios samples/ShopKit --fail-below 50 ${{ github.event_name == 'pull_request' && '--review' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Objective-C sample, end to end
+        run: .build/release/mutate-ios samples/ObjCKit --fail-below 50
       - name: Sample app on a simulator
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.app }}
         run: .build/release/mutate-ios --project samples/TipJar/TipJar.xcodeproj --scheme TipJar

@@ -14,7 +14,7 @@ protocol ProjectDriver {
     var name: String { get }
     /// Mutable source files, relative to [root].
     func sourceFiles() throws -> [String]
-    /// XCTest files, relative to [root].
+    /// Unit-test files (Swift, Objective-C), relative to [root].
     func testFiles() throws -> [String]
     func build(workspace: Workspace, log: String) throws -> Shell.Result
     /// The bundles of the built copy and their workers; [injected] maps a test file to its worker class.
@@ -53,7 +53,7 @@ enum ProjectFiles {
                 continue
             }
             if path.hasSuffix(".swift"), name != "Package.swift" { result.append(path) }
-            if includeObjC, path.hasSuffix(".m") || path.hasSuffix(".c") { result.append(path) }
+            if includeObjC, Analyzer.isCFamily(path) { result.append(path) }
         }
         return result.sorted()
     }
@@ -94,7 +94,7 @@ struct SwiftPackageDriver: ProjectDriver {
     }
 
     func testFiles() throws -> [String] {
-        ProjectFiles.swiftFiles(under: root).filter { ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
+        ProjectFiles.swiftFiles(under: root, includeObjC: true).filter { !$0.hasSuffix(".c") && ProjectFiles.isUnitTestFile(ProjectFiles.read(root, $0)) }
     }
 
     func build(workspace: Workspace, log: String) throws -> Shell.Result {
@@ -102,7 +102,8 @@ struct SwiftPackageDriver: ProjectDriver {
     }
 
     func bundles(workspace: Workspace, injected: [String: String]) throws -> [TestBundle] {
-        guard let worker = injected.sorted(by: { $0.key < $1.key }).first?.value else { return [] }
+        // A Swift worker also runs Swift Testing; an Objective-C one only when the package has no Swift tests.
+        guard let worker = injected.sorted(by: { (Analyzer.isCFamily($0.key) ? 1 : 0, $0.key) < (Analyzer.isCFamily($1.key) ? 1 : 0, $1.key) }).first?.value else { return [] }
         return [TestBundle(name: try bundlePath(workspace), workerTest: "\(worker)/testWorker")]
     }
 
