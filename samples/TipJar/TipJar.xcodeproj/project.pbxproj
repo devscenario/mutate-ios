@@ -1,0 +1,413 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2288924240BE990D6AC9E32B /* TipCalculatorModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */; };
+		92536BB352282FD784DC8A97 /* TipCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95D059729D90A28033703451 /* TipCalculatorTests.swift */; };
+		B8BEF9DBB4BAE8E7EA28DEF0 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BFB60477702ECF0ADBDAC7 /* ContentView.swift */; };
+		C2AD55AC16EBE3E44FE2839E /* TipJarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C44485EAB5A41DFFF27EC07 /* TipJarApp.swift */; };
+		DA6E0B1F2693452F90C08466 /* TipCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6F9D1376674A39C5053FD4 /* TipCalculator.swift */; };
+		E2E959B45AA6D42875405978 /* TipCalculatorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459F23FC7D5575AD9F5008DD /* TipCalculatorModel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		957D7C835B85D728CCCB88BD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F5B969A629353E97C8EF96A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 54F267100CFA2EA8188C094D;
+			remoteInfo = TipJar;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		3C44485EAB5A41DFFF27EC07 /* TipJarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipJarApp.swift; sourceTree = "<group>"; };
+		459F23FC7D5575AD9F5008DD /* TipCalculatorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCalculatorModel.swift; sourceTree = "<group>"; };
+		944C9BE5D524C8F1259E13E4 /* TipJarTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TipJarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		95D059729D90A28033703451 /* TipCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCalculatorTests.swift; sourceTree = "<group>"; };
+		98BFB60477702ECF0ADBDAC7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AA6F9D1376674A39C5053FD4 /* TipCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCalculator.swift; sourceTree = "<group>"; };
+		B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipCalculatorModelTests.swift; sourceTree = "<group>"; };
+		D78678511EFF045B19CA86BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DB581CE888477F1735DA6F51 /* TipJar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TipJar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		411DBC997854B3FE26F6CE73 /* TipJar */ = {
+			isa = PBXGroup;
+			children = (
+				98BFB60477702ECF0ADBDAC7 /* ContentView.swift */,
+				D78678511EFF045B19CA86BF /* Info.plist */,
+				AA6F9D1376674A39C5053FD4 /* TipCalculator.swift */,
+				459F23FC7D5575AD9F5008DD /* TipCalculatorModel.swift */,
+				3C44485EAB5A41DFFF27EC07 /* TipJarApp.swift */,
+			);
+			path = TipJar;
+			sourceTree = "<group>";
+		};
+		8A83A16F3D3E9C291C0D6EE3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DB581CE888477F1735DA6F51 /* TipJar.app */,
+				944C9BE5D524C8F1259E13E4 /* TipJarTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9802C0067AA866B1BDAB4599 = {
+			isa = PBXGroup;
+			children = (
+				411DBC997854B3FE26F6CE73 /* TipJar */,
+				9D573108A6E83F19EE704237 /* TipJarTests */,
+				8A83A16F3D3E9C291C0D6EE3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9D573108A6E83F19EE704237 /* TipJarTests */ = {
+			isa = PBXGroup;
+			children = (
+				B8631ECEB5345E4078FC4F59 /* TipCalculatorModelTests.swift */,
+				95D059729D90A28033703451 /* TipCalculatorTests.swift */,
+			);
+			path = TipJarTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		54F267100CFA2EA8188C094D /* TipJar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 67BA34ECF1D1B2CD9B9C3FF0 /* Build configuration list for PBXNativeTarget "TipJar" */;
+			buildPhases = (
+				21863D2A4577C51AD1573306 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TipJar;
+			packageProductDependencies = (
+			);
+			productName = TipJar;
+			productReference = DB581CE888477F1735DA6F51 /* TipJar.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BA3E2864F0E203BE113E5675 /* TipJarTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9F853836D8948A2895C452EE /* Build configuration list for PBXNativeTarget "TipJarTests" */;
+			buildPhases = (
+				D8F40C0C214092AD25542D01 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				996C71112BFF3490D9967874 /* PBXTargetDependency */,
+			);
+			name = TipJarTests;
+			packageProductDependencies = (
+			);
+			productName = TipJarTests;
+			productReference = 944C9BE5D524C8F1259E13E4 /* TipJarTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9F5B969A629353E97C8EF96A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					54F267100CFA2EA8188C094D = {
+						ProvisioningStyle = Automatic;
+					};
+					BA3E2864F0E203BE113E5675 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 52A4B3DCDFAA94DB0A475244 /* Build configuration list for PBXProject "TipJar" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9802C0067AA866B1BDAB4599;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8A83A16F3D3E9C291C0D6EE3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				54F267100CFA2EA8188C094D /* TipJar */,
+				BA3E2864F0E203BE113E5675 /* TipJarTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		21863D2A4577C51AD1573306 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8BEF9DBB4BAE8E7EA28DEF0 /* ContentView.swift in Sources */,
+				DA6E0B1F2693452F90C08466 /* TipCalculator.swift in Sources */,
+				E2E959B45AA6D42875405978 /* TipCalculatorModel.swift in Sources */,
+				C2AD55AC16EBE3E44FE2839E /* TipJarApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D8F40C0C214092AD25542D01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2288924240BE990D6AC9E32B /* TipCalculatorModelTests.swift in Sources */,
+				92536BB352282FD784DC8A97 /* TipCalculatorTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		996C71112BFF3490D9967874 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 54F267100CFA2EA8188C094D /* TipJar */;
+			targetProxy = 957D7C835B85D728CCCB88BD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		25D6691CC95431B3F9947290 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		483E400C2F668AC375EDF076 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.devscenario.TipJarTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TipJar.app/TipJar";
+			};
+			name = Debug;
+		};
+		53E3C46683CCB4A7F1E2AB5D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TipJar/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.devscenario.TipJar;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		716DED128F25C4047AEC2D2C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TipJar/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.devscenario.TipJar;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D6130AE869754AC32723D06E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.devscenario.TipJarTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TipJar.app/TipJar";
+			};
+			name = Release;
+		};
+		DFBDADD15C0FB7BC403C9CF9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		52A4B3DCDFAA94DB0A475244 /* Build configuration list for PBXProject "TipJar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DFBDADD15C0FB7BC403C9CF9 /* Debug */,
+				25D6691CC95431B3F9947290 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		67BA34ECF1D1B2CD9B9C3FF0 /* Build configuration list for PBXNativeTarget "TipJar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				716DED128F25C4047AEC2D2C /* Debug */,
+				53E3C46683CCB4A7F1E2AB5D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9F853836D8948A2895C452EE /* Build configuration list for PBXNativeTarget "TipJarTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				483E400C2F668AC375EDF076 /* Debug */,
+				D6130AE869754AC32723D06E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 9F5B969A629353E97C8EF96A /* Project object */;
+}

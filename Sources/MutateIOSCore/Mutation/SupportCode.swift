@@ -24,6 +24,7 @@ enum SupportCode {
     }
     @inline(__always) nonisolated fileprivate func __mutate_is(_ id: Int) -> Bool { __mutate_state.pointee == Int64(id) }
     nonisolated fileprivate func __mutate_attach() -> UnsafeMutablePointer<Int64> { __mutate_attach_shared() }
+    \(attach(prefix: "nonisolated "))
     #else
     @inline(__always) fileprivate func __mutate_on(_ site: Int, _ id: Int) -> Bool {
         let state = __mutate_state
@@ -32,13 +33,14 @@ enum SupportCode {
     }
     @inline(__always) fileprivate func __mutate_is(_ id: Int) -> Bool { __mutate_state.pointee == Int64(id) }
     fileprivate func __mutate_attach() -> UnsafeMutablePointer<Int64> { __mutate_attach_shared() }
+    \(attach(prefix: ""))
     #endif
-    \(attach)
     """
 
     /// Finds or creates the shared block. Shared by the schemata and the worker code.
-    static let attach = """
-    fileprivate func __mutate_attach_shared() -> UnsafeMutablePointer<Int64> {
+    static func attach(prefix: String) -> String {
+        """
+    \(prefix)fileprivate func __mutate_attach_shared() -> UnsafeMutablePointer<Int64> {
         func lookup() -> UnsafeMutablePointer<Int64>? {
             guard let raw = getenv("MUTATE_IOS_STATE") else { return nil }
             let parts = String(cString: raw).split(separator: ":")
@@ -56,6 +58,7 @@ enum SupportCode {
         return lookup() ?? state
     }
     """
+    }
 
     static let workerClassPrefix = "__MutateIOSWorker_"
 
@@ -175,7 +178,11 @@ enum SupportCode {
                 rename(tmp, dir + "/" + name)
             }
         }
-        \(attach)
+        #if compiler(>=6.2)
+        \(attach(prefix: "nonisolated "))
+        #else
+        \(attach(prefix: ""))
+        #endif
         """
     }
 }

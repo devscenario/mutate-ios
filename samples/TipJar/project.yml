@@ -1,0 +1,41 @@
+name: TipJar
+options:
+  bundleIdPrefix: io.github.devscenario
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  TipJar:
+    type: application
+    platform: iOS
+    sources: [TipJar]
+    info:
+      path: TipJar/Info.plist
+      properties:
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.devscenario.TipJar
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        GENERATE_INFOPLIST_FILE: YES
+  TipJarTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [TipJarTests]
+    dependencies:
+      - target: TipJar
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  TipJar:
+    build:
+      targets:
+        TipJar: all
+        TipJarTests: [test]
+    test:
+      targets: [TipJarTests]
