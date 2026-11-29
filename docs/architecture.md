@@ -25,18 +25,19 @@ and every mutant of a file is compiled in at once:
 
 ```swift
 // return subtotal >= minimum ? subtotal.percent(percent) : .zero   becomes
-return (__mutate_on(1, 2) ? (subtotal > minimum) : __mutate_is(3) ? (subtotal < minimum) : (subtotal >= minimum)) ? …
+return (__mutate_on_F(1, 2) ? (subtotal > minimum) : __mutate_is_F(3) ? (subtotal < minimum) : (subtotal >= minimum)) ? …
 ```
 
-- `__mutate_on(site, id)` records the site's probe and tells whether mutant `id` is active;
-  `__mutate_is(id)` checks the next variant. Only one branch runs, so operands are evaluated once
+- `__mutate_on_F(site, id)` records the site's probe and tells whether mutant `id` is active;
+  `__mutate_is_F(id)` checks the next variant. Only one branch runs, so operands are evaluated once
   whichever mutant is active.
-- Statement mutants (a removed call) become `if !__mutate_on(site, id) { call() }`.
+- Statement mutants (a removed call) become `if !__mutate_on_F(site, id) { call() }`.
 - Nested sites nest: the inner site's chain appears in each outer variant, so every combination of
   inner and outer stays reachable with only one mutant active. A binary expression whose rewritten
   text exceeds 6000 characters gets no mutants of its own, a guard against exponential growth.
-- The helpers are `fileprivate` and appended to each rewritten file, so nothing is added to a target or a
-  manifest. They are `nonisolated` on Swift 6.2 and later (default main-actor isolation).
+- The helpers are appended to each rewritten file, so nothing is added to a target or a manifest. Their
+  names carry a per-file suffix (`__mutate_on_<hash>`) and they are `@usableFromInline internal`, so
+  `@inlinable` code may call them. They are `nonisolated` on Swift 6.2 and later (default main-actor isolation).
 
 All copies in a process share one block of memory: `[active mutant][probe count][one byte per site]`.
 The first file that runs allocates it and publishes its address in `MUTATE_IOS_STATE` (`pid:address`;
