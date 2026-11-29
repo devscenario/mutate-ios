@@ -18,6 +18,11 @@ final class MoneyTests: XCTestCase {
         XCTAssertEqual(Money(cents: -150).description, "-1.50")
     }
 
+    func testApproval() {
+        XCTAssertTrue(Money.of(5_000).needsApproval)
+        XCTAssertFalse(Money.of(10).needsApproval)
+    }
+
     func testOrdering() {
         XCTAssertLessThan(Money.of(1), Money.of(2))
         XCTAssertFalse(Money.of(2) < Money.of(2))

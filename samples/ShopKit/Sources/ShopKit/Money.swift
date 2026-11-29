@@ -20,6 +20,9 @@ public struct Money: Comparable, Hashable, CustomStringConvertible, Sendable {
 
     public var isNegative: Bool { cents < 0 }
 
+    /// Amounts above 1000.00 need a manager's approval.
+    public var needsApproval: Bool { cents > 100_000 }
+
     public var description: String {
         let sign = cents < 0 ? "-" : ""
         let absolute = abs(cents)
