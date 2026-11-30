@@ -34,6 +34,7 @@ final class SchemataRewriter: SyntaxRewriter {
     private let directives: SourceDirectives
     private let settings: Settings
     private let ids: IdAllocator
+    private let textConcat: TextConcat
     private(set) var mutants: [Mutant] = []
 
     private var returnKinds: [ReturnKind?] = []
@@ -48,6 +49,7 @@ final class SchemataRewriter: SyntaxRewriter {
         self.directives = directives
         self.settings = settings
         self.ids = ids
+        self.textConcat = TextConcat(tree: tree)
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -149,7 +151,7 @@ final class SchemataRewriter: SyntaxRewriter {
         case "&&": variants = [(.logicalOperators, "||")]
         case "||": variants = [(.logicalOperators, "&&")]
         case "+", "+=":
-            if isTextOrCollection(node.leftOperand) || isTextOrCollection(node.rightOperand) { return rewritten }
+            if isTextOrCollection(node.leftOperand) || isTextOrCollection(node.rightOperand) || textConcat.joinsText(node) { return rewritten }
             variants = [(.math, op == "+" ? "-" : "-=")]
         case "-": variants = [(.math, "+")]
         case "-=": variants = [(.math, "+=")]

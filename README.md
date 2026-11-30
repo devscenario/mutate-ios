@@ -140,7 +140,15 @@ the Xcode Cloud one.
   `precondition`, `fatalError`) nor in their arguments.
 - SwiftUI: no statement mutants in view builders (`body`, `@ViewBuilder`, container closures), nothing in
   `#Preview` or `PreviewProvider`.
+- No `+` → `-` in a `+` chain that joins text or collections: a string literal or interpolation, a
+  `String`/`Text`/`AttributedString` name, call or cast (SwiftUI modifiers on `Text` included), a String
+  method such as `lowercased()`, a generated string (`L10n.x`, `Localizable.x`), an array literal,
+  `x ?? []` or a `map`/`filter` call. Those variants never compile, and in long chains they made builds
+  time out in the type checker. Detection is syntactic, so a `+` on text the file cannot see still gets
+  a mutant and the compiler drops it.
 - Generated files (SwiftGen, R.swift, Sourcery, protobuf, `// @generated`) are skipped.
+- `main.swift` and other files with top-level statements are not mutated: their globals initialise as
+  the code runs, before the helpers appended at the end exist.
 - `#if` conditions, enum raw values, default arguments and `@inlinable` bodies are left alone.
 - Files no test reaches are ignored and counted apart, so the score measures the code you test.
 - `// mutate: disable` comments, as in mutate-jvm:

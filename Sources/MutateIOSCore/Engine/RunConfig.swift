@@ -27,7 +27,8 @@ public struct RunConfig: Sendable {
     public var thresholdLow = 60
     public var baselineOnly = false
     public var verbose = false
-    public var maxBuildRounds = 12
+    /// A safety limit: the build loop stops earlier when a round drops nothing.
+    public var maxBuildRounds = 200
     public var review = false
     /// Print survivors as `path:line:col: warning:` lines for Xcode's issue navigator.
     public var xcodeWarnings = false

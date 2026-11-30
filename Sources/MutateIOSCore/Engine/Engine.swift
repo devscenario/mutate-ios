@@ -154,6 +154,9 @@ public final class Engine {
     private func buildLoop(analyses: inout [FileAnalysis], testFiles: [String], injected: [String: String],
                            changed: [String: Set<Int>]?, compileErrors: inout [Int: String]) throws {
         var excluded: [String: Set<Int>] = Dictionary(uniqueKeysWithValues: analyses.map { ($0.path, $0.excluded) })
+        let historyKeys = Dictionary(analyses.flatMap { a in a.mutants.map { ($0.id, "\(a.sourceHash)|\($0.key)") } }) { first, _ in first }
+        // A large project can need many rounds (one "too complex" expression can cost two); go on while
+        // each round drops something, and keep what was dropped so an interrupted run resumes from it.
         for round in 1...config.maxBuildRounds {
             var overrides: [String: String] = [:]
             for analysis in analyses { if let text = analysis.schemata { overrides[analysis.path] = text } }
@@ -185,12 +188,21 @@ public final class Engine {
                 throw MutateError.message("the copy does not build, and not because of a mutant:\n  \(shown.isEmpty ? String(result.output.suffix(3000)) : shown)\n  full log: \(log)")
             }
             console.debug("dropped \(dropped) mutants that do not compile")
+            rememberCompileErrors(compileErrors, keys: historyKeys)
             for (index, analysis) in analyses.enumerated() where excluded[analysis.path] != nil {
                 analyses[index] = Analyzer.reanalyze(analysis, root: config.root, options: analyzerOptions,
                                                      lines: changed.map { $0[analysis.path] ?? [] }, excluded: excluded[analysis.path]!)
             }
         }
         throw MutateError.message("the copy still does not build after \(config.maxBuildRounds) rounds; see \(workspace.stateDir)/build.log")
+    }
+
+    private func rememberCompileErrors(_ errors: [Int: String], keys: [Int: String]) {
+        var history = History.load(historyPath)
+        var known = history.compileErrors ?? [:]
+        for (id, message) in errors { if let key = keys[id] { known[key] = message } }
+        history.compileErrors = known
+        try? history.save(historyPath)
     }
 
     private func finish(started: Int, results: [MutantResult], tests: [TestOutcome], failures: [TestOutcome], analyses: [FileAnalysis]) -> MutationRun {

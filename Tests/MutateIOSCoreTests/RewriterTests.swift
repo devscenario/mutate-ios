@@ -23,6 +23,26 @@ final class RewriterTests: XCTestCase {
         XCTAssertEqual(ops(a), ["MATH n * 2 → n / 2"])
     }
 
+    func testMathSkipsWholeTextChains() {
+        let source = #"""
+        struct S {
+            var title: String = ""
+            func a(_ name: String, _ x: Int) -> String { return x.description + "-" + name + x.description }
+            func b(_ x: Int, _ y: Int) -> String { let t = "\(x)"; return t + y.description + y.description }
+            func c(_ sep: String, _ d: Date) -> String { f(d) + sep + f(d) }
+            func d(_ v: Any) -> String { (v as! String) + g() + g() }
+            func e(_ x: Int) -> Text { (Text("a").bold() + Text("\n") + Text("\(x)")) }
+            mutating func h(_ x: Int) { title += x.description; title = self.title + x.description }
+            func i(_ g: String) -> String { L10n.greeting + g.lowercased() + Localizable.title(3) }
+            func j(_ a: [Int]?, _ b: [Int]) -> [Int] { (a ?? []) + b.map { $0 * 2 } + b.filter { $0 > 1 } }
+            func k(_ d: (String, Int)) -> Text { Text(d.0).font(.body).bold() + Text(verbatim: "") + Text(verbatim: "") }
+            func n(_ a: Int, _ b: Int, _ c: Int) -> Int { a + b + c }
+        }
+        """#
+        XCTAssertEqual(ops(analyze(source, operators: [.math])), ["MATH $0 * 2 → $0 / 2", "MATH a + b → a - b", "MATH a + b + c → a + b - c"],
+                       "chains with a literal, an interpolation, a String name, a cast, Text, generated strings, String methods or collections get none; a numeric chain keeps them")
+    }
+
     func testLogicalAndNegationAndLiterals() {
         let a = analyze("func f(_ a: Bool, _ b: Bool) { let x = a && !b; let y = true }", operators: [.logicalOperators, .removeNegation, .booleanLiterals])
         XCTAssertEqual(Set(ops(a)), ["LOGICAL_OPERATORS a && !b → a || !b", "REMOVE_NEGATION !b → b", "BOOLEAN_LITERALS true → false"])
@@ -167,5 +187,10 @@ final class RewriterTests: XCTestCase {
         try a.schemata!.write(toFile: dir + "/F.swift", atomically: true, encoding: .utf8)
         let result = try Shell.run(["xcrun", "swiftc", "-typecheck", "-swift-version", "6", dir + "/F.swift"])
         XCTAssertTrue(result.succeeded, result.output)
+    }
+
+    func testFilesWithTopLevelCodeAreDetected() {
+        XCTAssertTrue(Analyzer.hasTopLevelCode("import Foundation\nstruct A {}\nif CommandLine.argc > 1 { print(1) }\n"))
+        XCTAssertFalse(Analyzer.hasTopLevelCode("import Foundation\nlet x = 1\nfunc f() -> Bool { x > 0 }\n"))
     }
 }

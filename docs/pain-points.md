@@ -21,8 +21,10 @@ build compiles all of them. mutate-ios maps each compiler error back to the vari
 those mutants, builds again (incrementally), and remembers them for the next run. They show up as
 compile errors in the reports, never in the score.
 
-Two cheap guards avoid most of them up front: no `+` → `-` on string, array or dictionary literals, and no
-statement removal where the statement may be an implicit return.
+Two cheap guards avoid most of them up front: no `+` → `-` in a `+` chain that joins text or collections
+(`Mutation/TextConcat.swift`), and no statement removal where the statement may be an implicit return.
+On a 531-file iOS app the first guard removed 27 of 4,854 mutants, which before had cost 13 extra build
+rounds of about 30 s each, most of them type-checker timeouts.
 
 ## It is noisy
 

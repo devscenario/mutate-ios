@@ -50,8 +50,13 @@ store; a probe is one byte store.
 compiler's errors, re-parses the rewritten file and walks up from the error position: an error inside a
 variant's `then` branch names that mutant. An error on a whole expression ("unable to type-check this
 expression in reasonable time") drops the outermost site of the statement first; inner sites stay and go
-only if they fail in a later round. Mutant ids never change between rounds. Dropped mutants are stored
-in `history.json` with the file's hash, so the next run leaves them out before its first build.
+only if they fail in a later round. Mutant ids never change between rounds. The loop goes on while each
+round drops something (up to 200 rounds). Dropped mutants are stored in `history.json` with the file's
+hash after every round, so an interrupted run and the next run leave them out before their first build.
+
+Most of these never get made: a `+` chain that joins text or collections gets no `-` variants
+(`Mutation/TextConcat.swift`, syntactic). Files with top-level statements (`main.swift`) are not mutated,
+since their globals, the helpers' state among them, initialise in order as the top-level code runs.
 
 ### Objective-C and C
 
