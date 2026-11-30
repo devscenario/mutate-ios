@@ -55,7 +55,7 @@ round drops something (up to 200 rounds). Dropped mutants are stored in `history
 hash after every round, so an interrupted run and the next run leave them out before their first build.
 
 Most of these never get made: a `+` chain that joins text or collections gets no `-` variants
-(`Mutation/TextConcat.swift`, syntactic). Files with top-level statements (`main.swift`) are not mutated,
+(`Mutation/TextConcat.swift`, syntactic). `main.swift`, the one file with top-level statements, is not mutated,
 since their globals, the helpers' state among them, initialise in order as the top-level code runs.
 
 ### Objective-C and C
@@ -81,7 +81,9 @@ the first site on the line.
 
 `static let` and global initialisers run once per process, so switching later has no effect. Sites
 inside them are marked static (syntactically) and run in a fresh worker started with
-`MUTATE_IOS_ACTIVE=<id>`, against every passing test (tests that reached the site first).
+`MUTATE_IOS_ACTIVE=<id>`. Probes name only the test that first triggered the initialiser, so the run
+adds the tests that reach any other site of the same file (every passing test when none does): a
+value read by tests that never run the file's other code can be missed.
 
 ## Workers
 
@@ -117,12 +119,18 @@ The first failure in an XCTest process is slow (XCTest captures and symbolicates
 several workers failing at once it ran past the time budget and showed up as false timeouts. Each worker
 therefore records one deliberate failure in a throwaway test before it reports ready.
 
+The controller times each test on its own: it watches `current`, and a test that runs past its budget
+ends the command, however many tests were left. A dead process's launcher is killed at once (an
+`xcodebuild` otherwise spends about 50 s writing a crash report and relaunching the app beside the
+worker that replaces it), and its folder, result bundle included, is removed; a new run also removes
+folders an interrupted run left.
+
 | Event | Verdict | Process |
 |---|---|---|
 | a test fails | killed, after the same test passes again with no mutant active | kept |
 | the confirmation fails too | judged again on a fresh process, whose verdict stands | replaced |
-| the process dies (a trap: index out of range, overflow, force unwrap) | killed by the test in `current` | replaced |
-| no answer within 1.5 × the covering tests' baseline + 5 s (+ 5 s when the process has not run those test classes yet) | timeout | killed, replaced |
+| the process dies (a trap: index out of range, overflow, force unwrap) | killed by the test in `current` | launcher killed, replaced |
+| a test still running after 1.5 × its own baseline + 5 s (+ 5 s when the process has not run its class yet) | timeout | killed, replaced |
 
 Packages run `--workers` processes in parallel (default: half the cores, at most 8). An Xcode scheme
 runs one worker per test bundle on one simulator by default; `--workers N` gives it N lanes, each with

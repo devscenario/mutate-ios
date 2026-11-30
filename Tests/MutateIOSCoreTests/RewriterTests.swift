@@ -189,8 +189,8 @@ final class RewriterTests: XCTestCase {
         XCTAssertTrue(result.succeeded, result.output)
     }
 
-    func testFilesWithTopLevelCodeAreDetected() {
-        XCTAssertTrue(Analyzer.hasTopLevelCode("import Foundation\nstruct A {}\nif CommandLine.argc > 1 { print(1) }\n"))
-        XCTAssertFalse(Analyzer.hasTopLevelCode("import Foundation\nlet x = 1\nfunc f() -> Bool { x > 0 }\n"))
+    func testOnlyMainSwiftCountsAsTopLevelCode() {
+        XCTAssertTrue(Analyzer.isTopLevelCodeFile("App/main.swift"))
+        XCTAssertFalse(Analyzer.isTopLevelCodeFile("App/ContentView.swift"), "a #Preview at top level is a macro, not top-level code")
     }
 }

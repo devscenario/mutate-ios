@@ -25,6 +25,8 @@ final class MutantRunner {
     private var coveringBySite: [Int: [String]] = [:]
     /// Tests that killed a mutant in a file: tried first for the file's next mutants.
     private var killersByFile: [String: [String]] = [:]
+    /// Every probe site of each file, to find the tests that exercise a file.
+    private var sitesByFile: [String: Set<Int>] = [:]
 
     init(config: RunConfig, console: Console, driver: ProjectDriver, workspace: Workspace, bundles: [TestBundle], sites: Int, slots: Int) {
         self.config = config
@@ -41,6 +43,8 @@ final class MutantRunner {
     private var readyTimeoutMs: Int { config.isXcode ? 600_000 : 120_000 }
 
     func start() throws {
+        // Folders of workers from an earlier run that was stopped: their result bundles add up to gigabytes.
+        if !config.verbose { try? FileManager.default.removeItem(atPath: workspace.stateDir + "/workers") }
         var errors: [Error] = []
         DispatchQueue.concurrentPerform(iterations: slots.count) { i in
             for bundle in bundles {
@@ -138,6 +142,17 @@ final class MutantRunner {
 
     func covering(site: Int) -> [String] { coveringBySite[site] ?? [] }
 
+    func register(_ mutants: [Mutant]) {
+        for mutant in mutants { sitesByFile[mutant.file, default: []].insert(mutant.site) }
+    }
+
+    /// The passing tests that reach any site of [file].
+    private func testsReaching(_ file: String) -> [String] {
+        var tests = Set<String>()
+        for site in sitesByFile[file] ?? [] { tests.formUnion(coveringBySite[site] ?? []) }
+        return tests.sorted()
+    }
+
     // MARK: - Mutants
 
     func runMutants(_ results: inout [MutantResult], indices: [Int]) {
@@ -196,8 +211,12 @@ final class MutantRunner {
         defer { result.durationMs = nowMs() - started }
         var tests = ordered(input.coveredBy, file: mutant.file)
         if mutant.isStatic {
-            // Evaluated once per process: every passing test, in a process started with the mutant active.
-            tests += ordered(passing.filter { !tests.contains($0) }.sorted(), file: mutant.file)
+            // Evaluated once per process, so probes name only the first test that touched it: run, in a
+            // process started with the mutant active, the tests that reach any code of the same file, or
+            // every passing test when none does.
+            let reaching = testsReaching(mutant.file)
+            let extra = reaching.isEmpty ? passing.sorted() : reaching
+            tests += ordered(extra.filter { !tests.contains($0) }, file: mutant.file)
         }
         let budget = Int(config.timeoutFactor * tests.reduce(0) { $0 + (durations[$1] ?? 0) }) + config.timeoutConstantMs
         for bundle in bundles {
@@ -225,9 +244,11 @@ final class MutantRunner {
         // A process that has not run these classes yet pays their first-run costs inside the budget.
         let cold = tests.contains { !worker.warmClasses.contains(TestId.className($0)) }
         let budget = budget + (cold ? config.timeoutConstantMs : 0)
-        switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget) {
+        let warm = worker.warmClasses
+        let testBudget = { (test: String) in self.testBudgetMs(test, warm: warm) }
+        switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget, testTimeoutMs: testBudget) {
         case .timedOut:
-            return Verdict(status: .timeout, message: "no answer within \(Format.duration(budget))", testsRun: tests.count)
+            return Verdict(status: .timeout, message: "a test ran past its time budget", testsRun: tests.count)
         case .crashed(let test):
             return Verdict(status: .killed, killer: test, message: "the test process crashed", testsRun: 1)
         case .results(let results):
@@ -247,6 +268,16 @@ final class MutantRunner {
             worker.kill()
             return runSwitched(mutant, tests, bundle, slot, budget, retry: false)
         }
+    }
+
+    /// One test's budget: [RunConfig.timeoutFactor] × its baseline time + the constant, plus the constant
+    /// again when the process has not run the test's class yet (first-run costs).
+    private func testBudgetMs(_ test: String, warm: Set<String>) -> Int {
+        lock.lock()
+        let baseline = durations[test] ?? 0
+        lock.unlock()
+        let cold = !warm.contains(TestId.className(test))
+        return Int(config.timeoutFactor * baseline) + config.timeoutConstantMs + (cold ? config.timeoutConstantMs : 0)
     }
 
     private func runStatic(_ mutant: Mutant, _ tests: [String], _ bundle: TestBundle, _ slot: Slot, _ budget: Int) -> Verdict {

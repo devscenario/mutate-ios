@@ -80,11 +80,18 @@ final class WorkerClient {
         return String(text.suffix(2000))
     }
 
-    func run(tests: [String], active: Int, probes: Bool, stopAtFailure: Bool, timeoutMs: Int) -> Outcome {
+    /// Runs [tests]. [timeoutMs] caps the whole command; [testTimeoutMs], when given, caps each test from
+    /// the moment the worker marks it current, so a hang in the first of many tests is seen in seconds.
+    /// A dead process is killed here too: its launcher would otherwise linger on (an `xcodebuild` writing
+    /// a crash report and relaunching the app) beside the worker that replaces it.
+    func run(tests: [String], active: Int, probes: Bool, stopAtFailure: Bool, timeoutMs: Int,
+             testTimeoutMs: ((String) -> Int)? = nil) -> Outcome {
         let command: [String: Any] = ["cmd": "run", "tests": tests, "active": active, "probes": probes, "stopAtFailure": stopAtFailure]
-        guard let answer = send(command, timeoutMs: timeoutMs) else {
+        guard let answer = send(command, timeoutMs: timeoutMs, testTimeoutMs: testTimeoutMs) else {
             if isAlive { kill(); return .timedOut }
-            return .crashed(test: lastTest(of: tests))
+            let test = lastTest(of: tests)
+            kill()
+            return .crashed(test: test)
         }
         let results = (answer["results"] as? [[String: Any]] ?? []).map { r in
             WorkerTestResult(id: r["id"] as? String ?? "", status: TestStatus(rawValue: r["status"] as? String ?? "") ?? .failed,
@@ -100,7 +107,7 @@ final class WorkerClient {
         return current.flatMap { tests.contains($0) ? $0 : nil } ?? (tests.count == 1 ? tests[0] : nil)
     }
 
-    private func send(_ command: [String: Any], timeoutMs: Int) -> [String: Any]? {
+    private func send(_ command: [String: Any], timeoutMs: Int, testTimeoutMs: ((String) -> Int)? = nil) -> [String: Any]? {
         let n = seq
         seq += 1
         guard let data = try? JSONSerialization.data(withJSONObject: command) else { return nil }
@@ -110,6 +117,8 @@ final class WorkerClient {
         let out = dir + "/out-\(n).json"
         let deadline = nowMs() + timeoutMs
         var spins = 0
+        var watched: (test: String, deadline: Int)?
+        var lastMark: Date?
         while nowMs() < deadline {
             if let data = FileManager.default.contents(atPath: out) {
                 try? FileManager.default.removeItem(atPath: out)
@@ -117,6 +126,15 @@ final class WorkerClient {
             }
             if !isAlive { return nil }
             spins += 1
+            if let testTimeoutMs, spins % 20 == 0 {
+                // The worker rewrites `current` before each test; a new date means a new test started.
+                let mark = (try? FileManager.default.attributesOfItem(atPath: dir + "/current"))?[.modificationDate] as? Date
+                if let mark, mark != lastMark, let test = try? String(contentsOfFile: dir + "/current", encoding: .utf8) {
+                    lastMark = mark
+                    watched = (test, nowMs() + testTimeoutMs(test))
+                }
+                if let watched, nowMs() > watched.deadline { return nil }
+            }
             usleep(spins < 200 ? 100 : 1000)
         }
         return nil

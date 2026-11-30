@@ -147,8 +147,8 @@ the Xcode Cloud one.
   time out in the type checker. Detection is syntactic, so a `+` on text the file cannot see still gets
   a mutant and the compiler drops it.
 - Generated files (SwiftGen, R.swift, Sourcery, protobuf, `// @generated`) are skipped.
-- `main.swift` and other files with top-level statements are not mutated: their globals initialise as
-  the code runs, before the helpers appended at the end exist.
+- `main.swift` is not mutated: its globals initialise in order as its top-level code runs, before the
+  helpers appended at the end exist.
 - `#if` conditions, enum raw values, default arguments and `@inlinable` bodies are left alone.
 - Files no test reaches are ignored and counted apart, so the score measures the code you test.
 - `// mutate: disable` comments, as in mutate-jvm:

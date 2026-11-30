@@ -64,7 +64,7 @@ public enum Analyzer {
         for path in files {
             guard let source = try? String(contentsOfFile: root + "/" + path, encoding: .utf8) else { continue }
             if Noise.isGeneratedFile(path: path, source: source) { console.debug("generated, not mutated: \(path)"); continue }
-            if !isCFamily(path) && ((path as NSString).lastPathComponent == "main.swift" || hasTopLevelCode(source)) { console.debug("top-level code, not mutated: \(path)"); continue }
+            if !isCFamily(path) && isTopLevelCodeFile(path) { console.debug("top-level code, not mutated: \(path)"); continue }
             let lines = changedLines.map { $0[path] ?? [] }
             if let lines, lines.isEmpty { continue }
             let (analysis, m, s) = analyze(path: path, source: source, options: options, lines: lines, firstMutant: nextMutant, firstSite: nextSite)
@@ -75,11 +75,11 @@ public enum Analyzer {
         return result
     }
 
-    /// Whether a Swift file runs statements at top level (`main.swift`, scripts). Its globals are then
-    /// initialised in order as the code runs, so the helpers appended at the end are not ready when the
-    /// first statement calls them.
-    static func hasTopLevelCode(_ source: String) -> Bool {
-        Parser.parse(source: source).statements.contains { !$0.item.is(DeclSyntax.self) }
+    /// `main.swift`, the only Swift file that may run statements at top level. Its globals initialise in
+    /// order as that code runs, so the helpers appended at the end are not ready when the first statement
+    /// calls them. (Other files' top-level items are declarations or macros such as `#Preview`.)
+    static func isTopLevelCodeFile(_ path: String) -> Bool {
+        (path as NSString).lastPathComponent == "main.swift"
     }
 
     /// Rewrites [analysis] again without [excluded], keeping every id.

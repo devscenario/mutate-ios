@@ -86,6 +86,7 @@ public final class Engine {
         for failure in failures.prefix(3) { console.warn("fails without mutations: \(failure.id)\(failure.message.map { ": \($0)" } ?? "")") }
 
         let mutants = analyses.flatMap(\.mutants)
+        runner.register(mutants)
         var plan = Planner(config: config, runner: runner, fileHashes: Dictionary(uniqueKeysWithValues: analyses.map { ($0.path, $0.sourceHash) }),
                            classHashes: TestClasses.hashes(root: config.root, testFiles: testFiles),
                            history: config.full ? History() : History.load(historyPath))
