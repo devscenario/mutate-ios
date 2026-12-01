@@ -68,6 +68,7 @@ public final class Engine {
         guard !bundles.isEmpty else { throw MutateError.message("no test bundle found: no XCTest or Swift Testing file was compiled into a test target") }
         let lanes = min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers)
         let runner = MutantRunner(config: config, console: console, driver: driver, workspace: workspace, bundles: bundles, sites: sites, slots: lanes)
+        runner.swiftTesting = testFiles.contains { ProjectFiles.read(config.root, $0).contains("import Testing") }
         defer { runner.shutdown() }
 
         console.phase("Starting workers")

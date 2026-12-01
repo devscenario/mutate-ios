@@ -8,6 +8,11 @@
   `xcodebuild` lingered for about 50 s per crash beside the next worker, and its result bundle stayed
   on disk (11 GB on a 531-file app). A run also removes the worker folders an interrupted run left.
 - Static mutants run against the tests that reach the same file, not against every passing test.
+- A baseline test that hangs fails after 60 s on its own; the rest of the baseline goes on in a fresh
+  process. Before, the whole share waited 30 minutes and failed with it.
+- Workers skip Swift Testing when no test file imports `Testing`.
+- Mutant durations reach the reports (they were always 0).
+- Files with a top-level `#Preview` are mutated again (the first `main.swift` fix above skipped them too).
 
 - No `+` → `-` mutants in `+` chains that join text or collections (string literals and interpolation,
   `String`/`Text`/`AttributedString` names, calls and casts, String methods, generated strings,

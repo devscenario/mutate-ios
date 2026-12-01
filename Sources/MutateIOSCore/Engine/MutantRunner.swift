@@ -15,6 +15,8 @@ final class MutantRunner {
     let workspace: Workspace
     let bundles: [TestBundle]
     let sites: Int
+    /// Whether any test file imports `Testing`; when none does, workers skip Swift Testing altogether.
+    var swiftTesting = true
     private let slots: [Slot]
     private let lock = NSLock()
 
@@ -41,6 +43,8 @@ final class MutantRunner {
     var slotCount: Int { slots.count }
 
     private var readyTimeoutMs: Int { config.isXcode ? 600_000 : 120_000 }
+    /// A baseline test's limit: no earlier timing exists yet to scale from.
+    static let baselineTestTimeoutMs = 60_000
 
     func start() throws {
         // Folders of workers from an earlier run that was stopped: their result bundles add up to gigabytes.
@@ -70,7 +74,7 @@ final class MutantRunner {
     }
 
     private func startClient(_ slot: Slot, _ bundle: TestBundle, active: Int?) throws -> WorkerClient {
-        var env = ["MUTATE_IOS_SITES": String(sites)]
+        var env = ["MUTATE_IOS_SITES": String(sites), "MUTATE_IOS_SWIFT_TESTING": swiftTesting ? "1" : "0"]
         if let active { env["MUTATE_IOS_ACTIVE"] = String(active) }
         let client = try WorkerClient(driver: driver, workspace: workspace, bundle: bundle, index: slot.index, environment: env)
         client.keepDirectory = config.verbose
@@ -122,7 +126,10 @@ final class MutantRunner {
                     results += queue.map { WorkerTestResult(id: $0, status: .failed, ms: 0, message: "worker did not start", hits: []) }
                     break
                 }
-                switch worker.run(tests: queue, active: 0, probes: true, stopAtFailure: false, timeoutMs: 1_800_000) {
+                // A test that hangs in the baseline (a deadlock, a wait that never ends) fails on its own and the
+                // rest go on in a fresh process; the whole share once waited 30 minutes and failed with it.
+                switch worker.run(tests: queue, active: 0, probes: true, stopAtFailure: false, timeoutMs: 1_800_000,
+                                  testTimeoutMs: { _ in Self.baselineTestTimeoutMs }) {
                 case .results(let done):
                     results += done
                     queue.removeFirst(min(done.count, queue.count))
@@ -131,9 +138,15 @@ final class MutantRunner {
                     let index = test.flatMap { queue.firstIndex(of: $0) } ?? 0
                     results.append(WorkerTestResult(id: queue[index], status: .failed, ms: 0, message: "the test process crashed", hits: []))
                     queue.removeFirst(index + 1)
-                case .timedOut:
-                    results += queue.map { WorkerTestResult(id: $0, status: .failed, ms: 0, message: "baseline timed out", hits: []) }
-                    queue.removeAll()
+                case .timedOut(let test):
+                    guard let index = test.flatMap({ queue.firstIndex(of: $0) }) else {
+                        results += queue.map { WorkerTestResult(id: $0, status: .failed, ms: 0, message: "baseline timed out", hits: []) }
+                        queue.removeAll()
+                        break
+                    }
+                    results.append(WorkerTestResult(id: queue[index], status: .failed, ms: 0,
+                                                    message: "still running after \(Format.duration(Self.baselineTestTimeoutMs))", hits: []))
+                    queue.removeFirst(index + 1)
                 }
             }
         }
@@ -204,11 +217,16 @@ final class MutantRunner {
     }
 
     private func execute(_ input: MutantResult, slot: Slot) -> MutantResult {
+        let started = nowMs()
+        var result = judge(input, slot: slot)
+        result.durationMs = nowMs() - started
+        return result
+    }
+
+    private func judge(_ input: MutantResult, slot: Slot) -> MutantResult {
         var result = input
         result.message = nil
         let mutant = input.mutant
-        let started = nowMs()
-        defer { result.durationMs = nowMs() - started }
         var tests = ordered(input.coveredBy, file: mutant.file)
         if mutant.isStatic {
             // Evaluated once per process, so probes name only the first test that touched it: run, in a
@@ -247,8 +265,8 @@ final class MutantRunner {
         let warm = worker.warmClasses
         let testBudget = { (test: String) in self.testBudgetMs(test, warm: warm) }
         switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget, testTimeoutMs: testBudget) {
-        case .timedOut:
-            return Verdict(status: .timeout, message: "a test ran past its time budget", testsRun: tests.count)
+        case .timedOut(let test):
+            return Verdict(status: .timeout, killer: test, message: "\(test ?? "a test") ran past its time budget", testsRun: tests.count)
         case .crashed(let test):
             return Verdict(status: .killed, killer: test, message: "the test process crashed", testsRun: 1)
         case .results(let results):
@@ -284,7 +302,7 @@ final class MutantRunner {
         guard let worker = try? client(slot, bundle, active: mutant.id) else { return Verdict(status: .runError, message: "worker did not start", testsRun: 0) }
         defer { worker.kill() }
         switch worker.run(tests: tests, active: mutant.id, probes: false, stopAtFailure: true, timeoutMs: budget) {
-        case .timedOut: return Verdict(status: .timeout, message: "no answer within \(Format.duration(budget))", testsRun: tests.count)
+        case .timedOut(let test): return Verdict(status: .timeout, killer: test, message: "no answer within \(Format.duration(budget))", testsRun: tests.count)
         case .crashed(let test): return Verdict(status: .killed, killer: test, message: "the test process crashed", testsRun: 1)
         case .results(let results):
             if let failed = results.first(where: { $0.status == .failed }) {

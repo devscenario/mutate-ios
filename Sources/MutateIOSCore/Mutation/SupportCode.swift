@@ -283,7 +283,7 @@ enum SupportCode {
             init(dir: String) { self.dir = dir }
 
             /// Swift Testing in the same process, when the bundle has `@Test` functions.
-            let swiftTesting = __MutateSwiftTesting()
+            let swiftTesting = ProcessInfo.processInfo.environment["MUTATE_IOS_SWIFT_TESTING"] == "0" ? nil : __MutateSwiftTesting()
 
             func serve() {
                 index(XCTestSuite.default)

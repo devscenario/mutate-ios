@@ -43,7 +43,8 @@ final class WorkerClientTests: XCTestCase {
         let started = nowMs()
         let outcome = client.run(tests: ["A/fast", "A/slow"], active: 1, probes: false, stopAtFailure: true, timeoutMs: 60_000,
                                  testTimeoutMs: { $0 == "A/slow" ? 500 : 5000 })
-        guard case .timedOut = outcome else { return XCTFail("expected a timeout, got \(outcome)") }
+        guard case .timedOut(let test) = outcome else { return XCTFail("expected a timeout, got \(outcome)") }
+        XCTAssertEqual(test, "A/slow")
         XCTAssertLessThan(nowMs() - started, 5000, "the 60 s command budget was not waited out")
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir), "a killed worker's folder is removed")
     }

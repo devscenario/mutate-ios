@@ -98,7 +98,8 @@ process: `in-<n>.json` → `out-<n>.json`, each written to a temporary name and 
 same for a host process (`xcrun xctest`) and a simulator (`xcodebuild test-without-building
 -only-testing:<target>/<worker>`, environment through `TEST_RUNNER_`).
 
-Swift Testing (`@Test`) runs in the same process. The worker finds the library's JSON ABI entry point
+Swift Testing (`@Test`) runs in the same process when a test file imports `Testing` (otherwise the
+controller sets `MUTATE_IOS_SWIFT_TESTING=0` and the worker skips it). The worker finds the library's JSON ABI entry point
 with `dlsym("swt_abiv0_getEntryPoint")` (no `import Testing` in the injected code, so it works in targets
 that do not use it), lists the `@Test` functions once (`{"listTests": true}`), and runs one at a time with
 `{"filter": [<escaped test id>], "parallel": false}`, reading the event records: `issueRecorded` (a failure
@@ -123,7 +124,8 @@ The controller times each test on its own: it watches `current`, and a test that
 ends the command, however many tests were left. A dead process's launcher is killed at once (an
 `xcodebuild` otherwise spends about 50 s writing a crash report and relaunching the app beside the
 worker that replaces it), and its folder, result bundle included, is removed; a new run also removes
-folders an interrupted run left.
+folders an interrupted run left. In the baseline, with no timings yet, each test may run for 60 s; one that hangs fails on its
+own and the rest continue in a fresh process.
 
 | Event | Verdict | Process |
 |---|---|---|

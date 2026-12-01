@@ -15,8 +15,8 @@ struct WorkerTestResult {
 final class WorkerClient {
     enum Outcome {
         case results([WorkerTestResult])
-        /// No answer within the budget; the process was killed.
-        case timedOut
+        /// No answer within the budget; the process was killed. [test] is the one it was running, when known.
+        case timedOut(test: String?)
         /// The process died; [test] is the one it was running, when known.
         case crashed(test: String?)
     }
@@ -88,7 +88,7 @@ final class WorkerClient {
              testTimeoutMs: ((String) -> Int)? = nil) -> Outcome {
         let command: [String: Any] = ["cmd": "run", "tests": tests, "active": active, "probes": probes, "stopAtFailure": stopAtFailure]
         guard let answer = send(command, timeoutMs: timeoutMs, testTimeoutMs: testTimeoutMs) else {
-            if isAlive { kill(); return .timedOut }
+            if isAlive { let test = lastTest(of: tests); kill(); return .timedOut(test: test) }
             let test = lastTest(of: tests)
             kill()
             return .crashed(test: test)
