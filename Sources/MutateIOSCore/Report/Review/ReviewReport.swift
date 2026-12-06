@@ -71,7 +71,7 @@ struct ReviewReport {
         let survivors = self.survivors
         if !survivors.isEmpty {
             out += "**Survivors to look at** (\(survivors.count))\n\n| Where | Mutation | Tests covering it |\n|---|---|---:|\n"
-            for f in survivors.prefix(Self.commentLimit) { out += "| \(link(f)) | \(f.result.mutant.reportDescription) | \(f.result.coveredBy.count) |\n" }
+            for f in survivors.prefix(Self.commentLimit) { out += "| \(link(f)) | \(f.result.mutant.reportDescription.replacingOccurrences(of: "|", with: "\\|")) | \(f.result.coveredBy.count) |\n" }
             if survivors.count > Self.commentLimit { out += "| … | \(survivors.count - Self.commentLimit) more in the report | |\n" }
             out += "\n"
         }

@@ -52,7 +52,11 @@ enum Glob {
         while i < chars.count {
             let c = chars[i]
             if c == "*" {
-                if i + 1 < chars.count, chars[i + 1] == "*" { regex += ".*"; i += 1 } else { regex += "[^/]*" }
+                if i + 1 < chars.count, chars[i + 1] == "*" {
+                    i += 1
+                    // `**/` also matches no directory at all: `Sources/**/*.swift` covers `Sources/A.swift`.
+                    if i + 1 < chars.count, chars[i + 1] == "/" { regex += "(?:.*/)?"; i += 1 } else { regex += ".*" }
+                } else { regex += "[^/]*" }
             } else if c == "?" { regex += "[^/]" } else { regex += NSRegularExpression.escapedPattern(for: String(c)) }
             i += 1
         }

@@ -33,7 +33,9 @@ struct History: Codable {
     /// The previous result for [mutant] when it still holds.
     func reusable(_ mutant: Mutant, fileHash: String, covering: [String], classHashes: [String: String]) -> Entry? {
         guard let entry = entries[mutant.key], entry.fileHash == fileHash, entry.status != .runError else { return nil }
-        let classes = Set(covering.map(TestId.historyKey))
+        // The killer counts too: a static mutant's killer need not cover its site, and a killer whose class
+        // was deleted or edited no longer vouches for the verdict.
+        let classes = Set((covering + entry.killedBy).map(TestId.historyKey))
         for cls in classes {
             guard let previous = entry.testHashes[cls], previous == classHashes[cls] else { return nil }
         }
@@ -45,7 +47,7 @@ struct History: Codable {
     mutating func update(with results: [MutantResult], analysedFiles: Set<String>, fileHashes: [String: String], classHashes: [String: String]) {
         entries = entries.filter { key, _ in !analysedFiles.contains(String(key.split(separator: "|").first ?? "")) }
         for result in results where result.status != .ignored && result.status != .runError {
-            let classes = Set(result.coveredBy.map(TestId.historyKey))
+            let classes = Set((result.coveredBy + result.killedBy).map(TestId.historyKey))
             entries[result.mutant.key] = Entry(
                 status: result.status, killedBy: result.killedBy, coveredBy: result.coveredBy,
                 fileHash: fileHashes[result.mutant.file] ?? "", testHashes: classHashes.filter { classes.contains($0.key) }, message: result.message

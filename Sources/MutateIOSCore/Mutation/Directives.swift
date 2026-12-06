@@ -21,7 +21,8 @@ public struct SourceDirectives: Sendable {
 
     public init(source: String) {
         let lines = source.components(separatedBy: "\n")
-        var open: (start: Int, ops: Set<String>, reason: String?)?
+        // Blocks may overlap (`disable MATH` … `disable VOID_CALLS` … `restore`): each stays open until `restore`.
+        var open: [(start: Int, ops: Set<String>, reason: String?)] = []
         for (index, text) in lines.enumerated() {
             let line = index + 1
             guard let marker = text.range(of: #"//\s*mutate:\s*"#, options: .regularExpression) else { continue }
@@ -44,15 +45,16 @@ public struct SourceDirectives: Sendable {
                 } else if codeBefore {
                     rules.append(Rule(lines: line...line, operators: ops, reason: reason))
                 } else {
-                    open = (line, ops, reason)
+                    open.append((line, ops, reason))
                 }
             case "restore":
-                if let o = open { rules.append(Rule(lines: o.start...line, operators: o.ops, reason: o.reason)); open = nil }
+                for o in open { rules.append(Rule(lines: o.start...line, operators: o.ops, reason: o.reason)) }
+                open.removeAll()
             default:
                 continue
             }
         }
-        if let o = open { rules.append(Rule(lines: o.start...max(o.start, lines.count), operators: o.ops, reason: o.reason)) }
+        for o in open { rules.append(Rule(lines: o.start...max(o.start, lines.count), operators: o.ops, reason: o.reason)) }
     }
 
     /// The reason shown in the reports, or nil when nothing disables [op] on [line].

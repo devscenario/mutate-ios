@@ -37,6 +37,18 @@ final class ReviewTests: XCTestCase {
     private let github = ["GITHUB_REPOSITORY": "org/app", "GITHUB_REF": "refs/pull/42/merge", "GITHUB_SHA": "abc", "GITHUB_TOKEN": "t", "GITHUB_ACTIONS": "true",
                           "GITHUB_BASE_REF": "main"]
 
+    func testATableCellEscapesPipes() {
+        let m = Mutant(id: 1, site: 0, file: "Sources/A.swift", line: 4, column: 5, endLine: 4, endColumn: 11, mutationOperator: .logicalOperators,
+                       original: "a || b", replacement: "a && b", description: "", scope: "f", isStatic: false, ignoredReason: nil)
+        var result = MutantResult(mutant: m, status: .survived)
+        result.coveredBy = ["ATests/testA"]
+        let run = MutationRun(projectName: "P", projectRoot: "/nowhere", results: [result], tests: [], baselineFailures: [], timings: Timings(), workers: 1,
+                              reusedFromHistory: 0, operators: [.logicalOperators], thresholds: (80, 60), scopeLabel: nil, finishedAt: Date(),
+                              mutatedFiles: 1, baselineOnly: false)
+        let markdown = ReviewReport(model: ReportModel(run: run), failBelow: nil, prefix: "").markdown()
+        XCTAssertTrue(markdown.contains(#"`a \|\| b` → `a && b`"#), "an unescaped | ends the table cell, even inside a code span: \(markdown)")
+    }
+
     func testFindingsAreRepositoryRelativeWithAHint() {
         let review = ReviewReport(model: model(), failBelow: nil, prefix: "ios")
         XCTAssertEqual(review.findings.map(\.path), ["ios/Sources/A.swift"])

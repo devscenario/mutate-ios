@@ -20,6 +20,23 @@ final class DirectivesTests: XCTestCase {
         XCTAssertEqual(d.reason(for: .math, line: 7), "disabled in source: tuned by hand")
         XCTAssertNil(d.reason(for: .math, line: 8))
     }
+
+    func testASecondBlockKeepsTheFirstOpen() {
+        let source = """
+        // mutate: disable MATH
+        let a = 1 + 2
+        // mutate: disable VOID_CALLS
+        let b = 3 + 4
+        // mutate: restore
+        let c = 5 + 6
+        """
+        let d = SourceDirectives(source: source)
+        XCTAssertNotNil(d.reason(for: .math, line: 2))
+        XCTAssertNotNil(d.reason(for: .math, line: 4), "the first block lasts until restore")
+        XCTAssertNotNil(d.reason(for: .voidCalls, line: 4))
+        XCTAssertNil(d.reason(for: .voidCalls, line: 2))
+        XCTAssertNil(d.reason(for: .math, line: 6))
+    }
 }
 
 final class CompileErrorsTests: XCTestCase {
@@ -85,6 +102,11 @@ final class GitChangesTests: XCTestCase {
         let diff = "+++ b/app/Sources/A.swift\n@@ -1 +1 @@\n"
         XCTAssertEqual(GitChanges.parse(diff: diff, gitTop: "/repo", root: "/repo/app").keys.first, "Sources/A.swift")
     }
+
+    func testANameWithSpacesEndsWithATab() {
+        let diff = "+++ b/Sources/My File.swift\t\n@@ -1 +1 @@\n"
+        XCTAssertEqual(GitChanges.parse(diff: diff, gitTop: "/repo", root: "/repo").keys.first, "Sources/My File.swift")
+    }
 }
 
 final class GlobAndNoiseTests: XCTestCase {
@@ -92,6 +114,9 @@ final class GlobAndNoiseTests: XCTestCase {
         XCTAssertTrue(Glob.matches("Sources/**/*.swift", "Sources/A/B/C.swift"))
         XCTAssertFalse(Glob.matches("Sources/*.swift", "Sources/A/C.swift"))
         XCTAssertTrue(Glob.matches("*Mock*.swift", "Tests/Support/NetworkMock.swift"), "a pattern without a slash matches the file name")
+        XCTAssertTrue(Glob.matches("Sources/**/*.swift", "Sources/A.swift"), "**/ also matches no directory")
+        XCTAssertTrue(Glob.matches("**/Cart.swift", "Cart.swift"))
+        XCTAssertFalse(Glob.matches("Sources/**/*.swift", "Tests/A.swift"))
     }
 
     func testGeneratedFiles() {
@@ -99,6 +124,14 @@ final class GlobAndNoiseTests: XCTestCase {
         XCTAssertTrue(Noise.isGeneratedFile(path: "A.swift", source: "// Generated using Sourcery 2.0\nstruct A {}"))
         XCTAssertTrue(Noise.isGeneratedFile(path: "Model.pb.swift", source: ""))
         XCTAssertFalse(Noise.isGeneratedFile(path: "Cart.swift", source: "struct Cart {}"))
+        XCTAssertTrue(Noise.isGeneratedFile(path: "Sources/GraphQL/API.swift", source: ""), "Apollo's file")
+        XCTAssertFalse(Noise.isGeneratedFile(path: "Sources/CartAPI.swift", source: "struct CartAPI {}"), "a hand-written file that ends in API")
+    }
+
+    func testOnlyAnXCTestImportMakesATestFile() {
+        XCTAssertTrue(ProjectFiles.isTestSource("import Foundation\nimport XCTest\n"))
+        XCTAssertTrue(ProjectFiles.isTestSource("@testable import App\nimport Testing\n"))
+        XCTAssertFalse(ProjectFiles.isTestSource("import XCTestDynamicOverlay\nstruct Client {}\n"), "a production file with a test-support dependency")
     }
 }
 
@@ -116,6 +149,35 @@ final class HistoryTests: XCTestCase {
         XCTAssertNil(history.reusable(mutant, fileHash: "h2", covering: ["ATests/testOne"], classHashes: ["ATests": "t1"]), "source changed")
         XCTAssertNil(history.reusable(mutant, fileHash: "h1", covering: ["ATests/testOne"], classHashes: ["ATests": "t9"]), "test changed")
         XCTAssertNil(history.reusable(mutant, fileHash: "h1", covering: ["BTests/testTwo"], classHashes: ["BTests": "t2"]), "a new covering class")
+    }
+
+    func testAKillNeedsItsKillersClassUnchanged() {
+        var history = History()
+        var result = MutantResult(mutant: mutant, status: .killed)
+        result.killedBy = ["ATests/testOne"]
+        result.coveredBy = ["ATests/testOne", "BTests/testTwo"]
+        let hashes = ["ATests": "t1", "BTests": "t2"]
+        history.update(with: [result], analysedFiles: ["A.swift"], fileHashes: ["A.swift": "h1"], classHashes: hashes)
+        XCTAssertNotNil(history.reusable(mutant, fileHash: "h1", covering: result.coveredBy, classHashes: hashes))
+        XCTAssertNil(history.reusable(mutant, fileHash: "h1", covering: ["BTests/testTwo"], classHashes: ["BTests": "t2"]),
+                     "the killer's class is gone: the tests that are left never killed it")
+    }
+}
+
+final class CLITests: XCTestCase {
+    func testANumberThatDoesNotParseIsAnError() throws {
+        let root = NSTemporaryDirectory() + "mutate-ios-cli-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        FileManager.default.createFile(atPath: root + "/Package.swift", contents: nil)
+        var good = [root, "--fail-below", "80", "--workers=3"]
+        let config = try CLI.parse(&good)
+        XCTAssertEqual(config.failBelow, 80)
+        XCTAssertEqual(config.workers, 3)
+        var gate = [root, "--fail-below", "8O"]
+        XCTAssertThrowsError(try CLI.parse(&gate), "ignored, the gate would be off")
+        var workers = [root, "--workers", "many"]
+        XCTAssertThrowsError(try CLI.parse(&workers))
     }
 }
 

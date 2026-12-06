@@ -78,7 +78,7 @@ enum ProjectFiles {
     }
 
     static func isTestSource(_ source: String) -> Bool {
-        source.contains("import XCTest") || source.contains("<XCTest/") || source.range(of: #"(?m)^\s*import Testing\b"#, options: .regularExpression) != nil
+        source.range(of: #"\bimport\s+XCTest\b"#, options: .regularExpression) != nil || source.contains("<XCTest/") || source.range(of: #"(?m)^\s*import Testing\b"#, options: .regularExpression) != nil
     }
 }
 
