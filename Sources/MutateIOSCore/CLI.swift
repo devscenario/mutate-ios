@@ -40,7 +40,10 @@ public enum CLI {
 
     public static func main(_ arguments: [String]) -> Int32 {
         var args = Array(arguments.dropFirst())
-        if args.first == "schemata", args.count == 2 { return printSchemata(args[1]) }
+        if args.first == "schemata" {
+            guard args.count == 2 else { FileHandle.standardError.write(Data("usage: mutate-ios schemata <file.swift>\n".utf8)); return 2 }
+            return printSchemata(args[1])
+        }
         if args.contains("--help") || args.contains("-h") { print(usage); return 0 }
         if args.contains("--version") { print(Version.current); return 0 }
         do {
@@ -101,7 +104,7 @@ public enum CLI {
             throw MutateError.message("no Package.swift in \(path); pass --project or --workspace with --scheme for an Xcode project")
         }
         config.destination = options["--destination"]
-        if let n = options["--workers"] { config.workers = max(1, Int(n) ?? config.workers); config.workersGiven = true }
+        if let n: Int = try number(options, "--workers") { config.workers = max(1, n); config.workersGiven = true }
         if let ops = options["--operators"] {
             config.operators = Set(try ops.split(separator: ",").map { name in
                 guard let op = MutationOperator(rawValue: name.trimmingCharacters(in: .whitespaces).uppercased()) else { throw MutateError.message("unknown operator \(name)") }
@@ -124,17 +127,27 @@ public enum CLI {
         config.exclude = list(options["--exclude"])
         config.ignoredCalls = Set(list(options["--ignore-calls"]))
         config.output = options["--output"].map(absolute)
-        if let x = options["--timeout-factor"].flatMap(Double.init) { config.timeoutFactor = x }
-        if let x = options["--timeout-constant"].flatMap(Double.init) { config.timeoutConstantMs = Int(x * 1000) }
-        config.failBelow = options["--fail-below"].flatMap(Double.init)
-        if let x = options["--threshold-high"].flatMap(Int.init) { config.thresholdHigh = x }
-        if let x = options["--threshold-low"].flatMap(Int.init) { config.thresholdLow = x }
+        if let x: Double = try number(options, "--timeout-factor") { config.timeoutFactor = max(0, x) }
+        if let x: Double = try number(options, "--timeout-constant") { config.timeoutConstantMs = Int(max(0, min(x, 86_400)) * 1000) }
+        config.failBelow = try number(options, "--fail-below")
+        if let x: Int = try number(options, "--threshold-high") { config.thresholdHigh = x }
+        if let x: Int = try number(options, "--threshold-low") { config.thresholdLow = x }
         config.full = flags.contains("--full")
         config.countUntested = flags.contains("--count-untested")
         config.confirmKills = !flags.contains("--no-confirm")
         config.baselineOnly = flags.contains("--baseline-only")
         config.verbose = flags.contains("--verbose")
         return config
+    }
+
+    /// The numeric value of [name], or nil when the option was not given. A value that is not a number is an
+    /// error: ignored, `--fail-below 8O` would switch the gate off without a word.
+    private static func number<T: LosslessStringConvertible>(_ options: [String: String], _ name: String) throws -> T? {
+        guard let text = options[name] else { return nil }
+        guard let value = T(text.trimmingCharacters(in: .whitespaces)), (value as? Double)?.isFinite ?? true else {
+            throw MutateError.message("\(name) needs a number, not \"\(text)\"")
+        }
+        return value
     }
 
     private static func list(_ value: String?) -> [String] {

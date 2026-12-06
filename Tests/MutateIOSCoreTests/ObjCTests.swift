@@ -111,6 +111,23 @@ final class ObjCTests: XCTestCase {
         XCTAssertTrue(fixed.succeeded, fixed.output)
     }
 
+    func testAForHeaderHoldsNoStatements() {
+        let source = """
+        @implementation A
+        - (int)sum:(int)n {
+            int total = 0;
+            for (int i = 0; i < n; i += 2) total += i;
+            for (i = 0; [self more]; step()) { }
+            return total;
+        }
+        @end
+        """
+        let found = ops(analyze(source))
+        XCTAssertTrue(found.contains("CONDITIONALS_BOUNDARY i < n → i <= n"), "\(found)")
+        XCTAssertEqual(found.filter { $0.hasPrefix("MATH") || $0.hasPrefix("VOID_CALLS") }, [],
+                       "the increment and the condition are clauses, not statements to rewrite or remove")
+    }
+
     func testAssignmentsCompoundOperatorsAndConstants() {
         let source = """
         typedef NS_ENUM(NSInteger, Mode) { ModeA = 1 << 2, ModeB = 3 + 4 };

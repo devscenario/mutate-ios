@@ -48,6 +48,16 @@ final class RewriterTests: XCTestCase {
         XCTAssertEqual(Set(ops(a)), ["LOGICAL_OPERATORS a && !b → a || !b", "REMOVE_NEGATION !b → b", "BOOLEAN_LITERALS true → false"])
     }
 
+    func testAReturnedLiteralIsFlippedOnceWhateverReturnsIt() {
+        let source = """
+        func f() -> Bool { return true }
+        func g() { run { return true } }
+        """
+        XCTAssertEqual(ops(analyze(source)), ["RETURN_VALUES return true → return false", "BOOLEAN_LITERALS true → false"],
+                       "a closure has no declared type for the return-value operator: the literal is its only site")
+        XCTAssertEqual(ops(analyze("func f() -> Bool { return true }", operators: [.booleanLiterals])), ["BOOLEAN_LITERALS true → false"])
+    }
+
     func testReturnValuesFollowTheDeclaredType() {
         let source = """
         func a() -> Int? { return value }

@@ -129,7 +129,9 @@ final class WorkerClient {
             if let testTimeoutMs, spins % 20 == 0 {
                 // The worker rewrites `current` before each test; a new date means a new test started.
                 let mark = (try? FileManager.default.attributesOfItem(atPath: dir + "/current"))?[.modificationDate] as? Date
-                if let mark, mark != lastMark, let test = try? String(contentsOfFile: dir + "/current", encoding: .utf8) {
+                // A marker read between its creation and its write is empty: it names no test, so it is read again.
+                if let mark, mark != lastMark,
+                   let test = (try? String(contentsOfFile: dir + "/current", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines), !test.isEmpty {
                     lastMark = mark
                     watched = (test, nowMs() + testTimeoutMs(test))
                 }

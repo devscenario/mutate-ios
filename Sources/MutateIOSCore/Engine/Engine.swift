@@ -38,7 +38,7 @@ public final class Engine {
         if analyses.isEmpty { return finish(started: started, results: [], tests: [], failures: [], analyses: []) }
 
         let testFiles = try driver.testFiles()
-        let fingerprint = self.fingerprint(analyses: analyses, testFiles: testFiles, changed: changed)
+        let fingerprint = self.fingerprint(analyses: analyses, changed: changed)
         if !config.full, !config.baselineOnly, let last = LastRun.load(lastRunPath), last.fingerprint == fingerprint {
             console.info("nothing changed since the last run: its results stand (--full to run again)")
             var run = finish(started: started, results: last.results, tests: last.tests, failures: last.failures, analyses: analyses)
@@ -66,7 +66,7 @@ public final class Engine {
 
         let bundles = try driver.bundles(workspace: workspace, injected: injected)
         guard !bundles.isEmpty else { throw MutateError.message("no test bundle found: no XCTest or Swift Testing file was compiled into a test target") }
-        let lanes = min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers)
+        let lanes = laneCount
         let runner = MutantRunner(config: config, console: console, driver: driver, workspace: workspace, bundles: bundles, sites: sites, slots: lanes)
         runner.swiftTesting = testFiles.contains { ProjectFiles.read(config.root, $0).contains("import Testing") }
         defer { runner.shutdown() }
@@ -105,13 +105,15 @@ public final class Engine {
         var run = finish(started: started, results: results, tests: baseline, failures: failures, analyses: analyses)
         run.reusedFromHistory = plan.reused
         if !config.baselineOnly {
-            var history = config.full ? History() : History.load(historyPath)
-            history.update(with: results.filter { !$0.isUntestedFile }, analysedFiles: Set(analyses.map(\.path)),
+            // Loaded even with --full: update() replaces the entries of this run's files and keeps the rest
+            // (`--full --files A.swift` once forgot every other file).
+            var history = History.load(historyPath)
+            let analysed = Set(analyses.map(\.path))
+            history.update(with: results.filter { !$0.isUntestedFile }, analysedFiles: analysed,
                            fileHashes: plan.fileHashes, classHashes: plan.classHashes)
             // Known compile errors stay while their file is unchanged, whatever operators this run used.
             let currentHashes = Set(plan.fileHashes.values)
-            let analysed = Set(analyses.map(\.path))
-            var known = (History.load(historyPath).compileErrors ?? [:]).filter { key, _ in
+            var known = (history.compileErrors ?? [:]).filter { key, _ in
                 let parts = key.split(separator: "|", maxSplits: 2)
                 return parts.count == 3 && (currentHashes.contains(String(parts[0])) || !analysed.contains(String(parts[1])))
             }
@@ -125,16 +127,21 @@ public final class Engine {
         return run
     }
 
+    /// Parallel workers: an Xcode run uses one simulator unless `--workers` asks for more.
+    private var laneCount: Int { min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers) }
+
     var historyPath: String { workspace.stateDir + "/history.json" }
     var lastRunPath: String { workspace.stateDir + "/last-run.json" }
 
     /// Everything a run's verdicts depend on: sources, tests, build files, options and the tool itself.
-    private func fingerprint(analyses: [FileAnalysis], testFiles: [String], changed: [String: Set<Int>]?) -> String {
+    private func fingerprint(analyses: [FileAnalysis], changed: [String: Set<Int>]?) -> String {
         var parts = [Version.current, config.operators.map(\.rawValue).sorted().joined(separator: ","), config.ignoredCalls.sorted().joined(separator: ","),
                      "\(config.countUntested)", "\(config.timeoutFactor)", "\(config.timeoutConstantMs)", "\(config.confirmKills)",
                      config.scheme ?? "", config.destination ?? ""]
         parts += analyses.map { "\($0.path)=\($0.sourceHash)" }
-        parts += testFiles.map { "\($0)=\(contentHash(ProjectFiles.read(config.root, $0)))" }
+        // Every source and test file, not only the mutated ones: a file without mutants (a protocol,
+        // constants, a test helper, a generated file) changes verdicts as well.
+        parts += ProjectFiles.swiftFiles(under: config.root, includeObjC: true).map { "\($0)=\(contentHash(ProjectFiles.read(config.root, $0)))" }
         parts += ProjectFiles.buildFiles(under: config.root).map { "\($0)=\(contentHash(ProjectFiles.read(config.root, $0)))" }
         if let changed { parts += changed.keys.sorted().map { "\($0):\(changed[$0]!.sorted())" } }
         return contentHash(parts.joined(separator: "\n"))
@@ -174,6 +181,7 @@ public final class Engine {
             if result.succeeded { return }
             let diagnostics = CompileErrors.parse(result.output)
             var dropped = 0
+            var touched: Set<String> = []
             var unmapped: [CompileErrors.Diagnostic] = []
             for diagnostic in diagnostics {
                 let relative = diagnostic.file.relative(to: workspace.workRoot)
@@ -182,6 +190,7 @@ public final class Engine {
                 for id in ids where compileErrors[id] == nil {
                     compileErrors[id] = diagnostic.message
                     excluded[relative, default: []].insert(id)
+                    touched.insert(relative)
                     dropped += 1
                 }
             }
@@ -191,9 +200,9 @@ public final class Engine {
             }
             console.debug("dropped \(dropped) mutants that do not compile")
             rememberCompileErrors(compileErrors, keys: historyKeys)
-            for (index, analysis) in analyses.enumerated() where excluded[analysis.path] != nil {
+            for (index, analysis) in analyses.enumerated() where touched.contains(analysis.path) {
                 analyses[index] = Analyzer.reanalyze(analysis, root: config.root, options: analyzerOptions,
-                                                     lines: changed.map { $0[analysis.path] ?? [] }, excluded: excluded[analysis.path]!)
+                                                     lines: changed.map { $0[analysis.path] ?? [] }, excluded: excluded[analysis.path] ?? [])
             }
         }
         throw MutateError.message("the copy still does not build after \(config.maxBuildRounds) rounds; see \(workspace.stateDir)/build.log")
@@ -211,7 +220,7 @@ public final class Engine {
         timings.totalMs = nowMs() - started
         return MutationRun(
             projectName: driver.name, projectRoot: config.root, results: results, tests: tests, baselineFailures: failures,
-            timings: timings, workers: min(config.isXcode && !config.workersGiven ? 1 : config.workers, driver.maxWorkers), reusedFromHistory: 0, operators: config.operators.sorted { $0.rawValue < $1.rawValue },
+            timings: timings, workers: laneCount, reusedFromHistory: 0, operators: config.operators.sorted { $0.rawValue < $1.rawValue },
             thresholds: (config.thresholdHigh, config.thresholdLow), scopeLabel: config.since.map { "changes since \($0)" },
             finishedAt: Date(), mutatedFiles: analyses.count, baselineOnly: config.baselineOnly
         )

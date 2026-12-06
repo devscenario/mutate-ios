@@ -135,9 +135,11 @@ final class MutantRunner {
                     queue.removeFirst(min(done.count, queue.count))
                     if done.isEmpty { queue.removeAll() }
                 case .crashed(let test):
+                    // Results reach the controller only when a command ends, so the tests that ran before
+                    // the one that crashed have none yet: only that one leaves the queue, the rest run again.
                     let index = test.flatMap { queue.firstIndex(of: $0) } ?? 0
                     results.append(WorkerTestResult(id: queue[index], status: .failed, ms: 0, message: "the test process crashed", hits: []))
-                    queue.removeFirst(index + 1)
+                    queue.remove(at: index)
                 case .timedOut(let test):
                     guard let index = test.flatMap({ queue.firstIndex(of: $0) }) else {
                         results += queue.map { WorkerTestResult(id: $0, status: .failed, ms: 0, message: "baseline timed out", hits: []) }
@@ -146,7 +148,7 @@ final class MutantRunner {
                     }
                     results.append(WorkerTestResult(id: queue[index], status: .failed, ms: 0,
                                                     message: "still running after \(Format.duration(Self.baselineTestTimeoutMs))", hits: []))
-                    queue.removeFirst(index + 1)
+                    queue.remove(at: index)
                 }
             }
         }

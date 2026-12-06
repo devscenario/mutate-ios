@@ -4,25 +4,33 @@ import Foundation
 enum GitChanges {
     /// Changed lines per path relative to [root]; a file git cannot diff (untracked) counts as wholly changed.
     static func changedLines(since ref: String, root: String) throws -> [String: Set<Int>] {
-        let top = try git(["rev-parse", "--show-toplevel"], root).trimmingCharacters(in: .whitespacesAndNewlines)
+        // git names its top level by the real path; a root reached through a symlink (/tmp, /var on macOS)
+        // is resolved the same way, or no changed path would be below it.
+        let top = try resolved(git(["rev-parse", "--show-toplevel"], root).trimmingCharacters(in: .whitespacesAndNewlines))
+        let realRoot = resolved(root)
         let base = try git(["merge-base", ref, "HEAD"], root).trimmingCharacters(in: .whitespacesAndNewlines)
-        let diff = try git(["diff", "-U0", "--no-color", "--no-ext-diff", base, "--", "."], root)
-        var result = parse(diff: diff, gitTop: top, root: root)
-        let untracked = try git(["ls-files", "--others", "--exclude-standard", "--full-name", "--", "."], root)
-        for name in untracked.split(separator: "\n") where name.hasSuffix(".swift") {
+        // The prefixes and plain paths are asked for: a user's diff.noprefix, diff.mnemonicPrefix or
+        // core.quotePath would change what parse(diff:) reads.
+        let diff = try git(["-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", "."], root)
+        var result = parse(diff: diff, gitTop: top, root: realRoot)
+        let untracked = try git(["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard", "--full-name", "--", "."], root)
+        for name in untracked.split(separator: "\n") where name.hasSuffix(".swift") || Analyzer.isCFamily(String(name)) {
             let absolute = top + "/" + name
             let count = ((try? String(contentsOfFile: absolute, encoding: .utf8)) ?? "").split(separator: "\n", omittingEmptySubsequences: false).count
-            result[absolute.relative(to: root)] = Set(1...max(1, count))
+            result[absolute.relative(to: realRoot)] = Set(1...max(1, count))
         }
         return result
     }
+
+    private static func resolved(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
 
     static func parse(diff: String, gitTop: String, root: String) -> [String: Set<Int>] {
         var result: [String: Set<Int>] = [:]
         var current: String?
         for line in diff.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("+++ ") {
-                let name = line.dropFirst(4)
+                var name = line.dropFirst(4)
+                if name.hasSuffix("\t") { name = name.dropLast() } // git ends a name that has spaces with a tab
                 current = name == "/dev/null" ? nil : (gitTop + "/" + name.dropFirst(2)).relative(to: root)
             } else if line.hasPrefix("@@"), let path = current {
                 // @@ -a,b +c,d @@

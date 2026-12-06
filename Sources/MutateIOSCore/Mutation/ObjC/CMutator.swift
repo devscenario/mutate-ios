@@ -189,7 +189,7 @@ final class CMutator {
     /// `target = expression;` (or `+=` …) in a function body: the right-hand side's sites, and the compound
     /// operator swapped.
     private func assignment(_ i: Int) -> (start: Int, end: Int, text: String)? {
-        guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), !Self.statementKeywords.contains(tokens[i].text),
+        guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), !Self.statementKeywords.contains(tokens[i].text), directlyInBlock(i),
               let end = statementEnd(i), end > i + 2, !contains(i, end, "{"), insideFunctionBody(i),
               let k = topLevel(i, end).first(where: { Self.assignments.contains(tokens[$0].text) }), k > i, k + 1 < end else { return nil }
         let rhs = render(k + 1, end)
@@ -218,9 +218,30 @@ final class CMutator {
         return true
     }
 
+    /// True when the innermost bracket around token [i] is a `{`. A clause of a `for ( ; ; )` header also
+    /// follows a `;`, but it is no statement: wrapped in `if`, or split at an `=` up to the body's `;`, it
+    /// never compiled, and its sites overlapped the ones of the loop's condition.
+    private func directlyInBlock(_ i: Int) -> Bool {
+        var depth = 0
+        var k = i - 1
+        while k >= 0 {
+            if tokens[k].kind == .punct {
+                switch tokens[k].text {
+                case ")", "]", "}": depth += 1
+                case "(", "[", "{":
+                    if depth == 0 { return tokens[k].text == "{" }
+                    depth -= 1
+                default: break
+                }
+            }
+            k -= 1
+        }
+        return false
+    }
+
     /// `[receiver message];` or `function(args);` alone in a block: removed behind a switch.
     private func removableCall(_ i: Int) -> (start: Int, end: Int, text: String)? {
-        guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), settings.operators.contains(.voidCalls) else { return nil }
+        guard i > 0, ["{", "}", ";"].contains(tokens[i - 1].text), settings.operators.contains(.voidCalls), directlyInBlock(i) else { return nil }
         let first = tokens[i]
         let callEnd: Int
         let name: String

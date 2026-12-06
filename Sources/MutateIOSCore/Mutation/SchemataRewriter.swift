@@ -40,7 +40,6 @@ final class SchemataRewriter: SyntaxRewriter {
     private var returnKinds: [ReturnKind?] = []
     private var staticDepth = 0
     private var builderDepth = 0
-    private var skipDepth = 0
     private var scopes: [String] = []
 
     init(file: String, tree: Syntax, directives: SourceDirectives, settings: Settings, ids: IdAllocator) {
@@ -182,7 +181,11 @@ final class SchemataRewriter: SyntaxRewriter {
     }
 
     override func visit(_ node: BooleanLiteralExprSyntax) -> ExprSyntax {
-        if node.parent?.is(ReturnStmtSyntax.self) == true { return ExprSyntax(node) }
+        // `return true` in a `-> Bool` function is flipped by the return-value operator already. Anywhere else
+        // (a closure, an optional or unknown return type, that operator switched off) the literal is the only site.
+        if node.parent?.is(ReturnStmtSyntax.self) == true, (returnKinds.last ?? nil) == .bool, settings.operators.contains(.returnValues) {
+            return ExprSyntax(node)
+        }
         let value = node.literal.text
         let flipped = value == "true" ? "false" : "true"
         let candidate = Candidate(op: .booleanLiterals, original: value, replacement: flipped, description: "changed \(value) to \(flipped)", code: flipped)
@@ -206,7 +209,7 @@ final class SchemataRewriter: SyntaxRewriter {
     override func visit(_ node: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
         let rewritten = super.visit(node)
         // A lone statement may be an implicit return; removing it would change the type of the body.
-        guard node.count > 1, builderDepth == 0, skipDepth == 0, settings.operators.contains(.voidCalls) else { return rewritten }
+        guard node.count > 1, builderDepth == 0, settings.operators.contains(.voidCalls) else { return rewritten }
         var items = Array(rewritten)
         for (index, original) in node.enumerated() {
             guard case .expr(let expr) = original.item, let call = callOf(expr) else { continue }
@@ -237,7 +240,7 @@ final class SchemataRewriter: SyntaxRewriter {
 
     /// Allocates ids for [candidates] at [node]; returns the site and the ids to compile in, or nil when none.
     private func allocate(node: Syntax, candidates: [Candidate]) -> (Int, [Int])? {
-        guard skipDepth == 0, !isInIfConfigCondition(node) else { return nil }
+        guard !isInIfConfigCondition(node) else { return nil }
         let start = node.startLocation(converter: converter, afterLeadingTrivia: true)
         let end = node.endLocation(converter: converter, afterTrailingTrivia: false)
         let enabled = candidates.filter { settings.operators.contains($0.op) }
